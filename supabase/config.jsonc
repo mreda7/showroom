@@ -27,6 +27,12 @@
     "site_url": "http://localhost:5173",
     // The end-to-end tests, then `pnpm dev`: the link of an email may open any page of either.
     "additional_redirect_urls": ["http://127.0.0.1:4173/**", "http://localhost:5173/**"],
+    "hook": {
+      "before_user_created": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/public/refuse_disposable_email",
+      },
+    },
   },
 
   // Local log explorer: not used, and the slowest service to start.
