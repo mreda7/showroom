@@ -1,0 +1,327 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+import type { Client } from 'pg'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+
+import { createTestActors, type TestActors } from './support/actors'
+import { openDatabase, rollBackAfter } from './support/database'
+import { newTestEmail } from './support/sweep'
+
+interface GarageProfile {
+  id: string
+  user_id: string
+  garage_name: string | null
+  phone: string | null
+  logo_path: string | null
+  stripe_customer_id: string | null
+  utm: unknown
+  created_at: string
+}
+
+let db: Client
+let actors: TestActors
+
+beforeAll(async () => {
+  db = await openDatabase()
+  actors = await createTestActors()
+})
+
+afterAll(async () => {
+  await actors.cleanup()
+  await db.end()
+})
+
+/** What the administrator sees, so what is really stored. */
+async function readProfiles(userId: string): Promise<GarageProfile[]> {
+  const { data, error } = await actors.admin
+    .from('garage_profiles')
+    .select()
+    .eq('user_id', userId)
+    .overrideTypes<GarageProfile[], { merge: false }>()
+  if (error) throw error
+  return data
+}
+
+async function readProfile(userId: string): Promise<GarageProfile> {
+  const [profile, ...others] = await readProfiles(userId)
+  if (!profile || others.length > 0) throw new Error('The user does not have exactly one profile')
+  return profile
+}
+
+describe('creation with the user', () => {
+  /** Creates a user with this metadata, and returns the profile that comes with it. */
+  async function signUp(metadata?: object): Promise<GarageProfile> {
+    const { data, error } = await actors.admin.auth.admin.createUser({
+      email: newTestEmail(),
+      password: crypto.randomUUID(),
+      email_confirm: true,
+      user_metadata: metadata,
+    })
+    if (error) throw error
+    try {
+      return await readProfile(data.user.id)
+    } finally {
+      await actors.admin.auth.admin.deleteUser(data.user.id)
+    }
+  }
+
+  test('the profile holds the name of the garage, and nothing else', async () => {
+    expect(await signUp({ garage_name: 'Garage Test' })).toEqual({
+      id: expect.any(String) as string,
+      user_id: expect.any(String) as string,
+      garage_name: 'Garage Test',
+      phone: null,
+      logo_path: null,
+      stripe_customer_id: null,
+      utm: null,
+      created_at: expect.any(String) as string,
+    })
+  })
+
+  test.each([
+    ['spaces', '  Garage  Test  '],
+    ['tabs and line breaks', '\t\r\n Garage  Test \n\t'],
+    ['the no-break spaces of French', '  Garage  Test  '],
+  ])('the name is trimmed of %s', async (_, name) => {
+    expect((await signUp({ garage_name: name })).garage_name).toBe('Garage  Test')
+  })
+
+  test.each([
+    ['missing metadata', undefined],
+    ['a missing name', {}],
+    ['a null name', { garage_name: null }],
+    ['an empty name', { garage_name: '' }],
+    ['a blank name', { garage_name: ' \t\n  ' }],
+    ['a number', { garage_name: 42 }],
+    ['a boolean', { garage_name: true }],
+    ['an object', { garage_name: { name: 'Garage Test' } }],
+    ['a list', { garage_name: ['Garage Test'] }],
+  ])('%s gives a null name', async (_, metadata) => {
+    expect((await signUp(metadata)).garage_name).toBeNull()
+  })
+
+  test('a long name is cut to 80 characters, then trimmed again', async () => {
+    const keep = async (name: string) => (await signUp({ garage_name: name })).garage_name
+
+    expect(await keep('é'.repeat(80))).toBe('é'.repeat(80))
+    expect(await keep('é'.repeat(81))).toBe('é'.repeat(80))
+    expect(await keep(`  ${'a'.repeat(79)} b`)).toBe('a'.repeat(79))
+  })
+
+  test('metadata cannot fill another column', async () => {
+    const forged = {
+      id: crypto.randomUUID(),
+      user_id: actors.userB.id,
+      phone: '0102030405',
+      logo_path: `${actors.userB.id}/logo.png`,
+      stripe_customer_id: 'cus_forged',
+      utm: { source: 'forged' },
+      created_at: '2000-01-01T00:00:00Z',
+    }
+    const profile = await signUp(forged)
+
+    expect(profile).toMatchObject({
+      garage_name: null,
+      phone: null,
+      logo_path: null,
+      stripe_customer_id: null,
+      utm: null,
+    })
+    expect(profile.id).not.toBe(forged.id)
+    expect(profile.user_id).not.toBe(forged.user_id)
+    expect(new Date(profile.created_at).getFullYear()).toBeGreaterThan(2000)
+  })
+
+  test('a second profile for the same user is refused', async () => {
+    const before = await readProfile(actors.userA.id)
+    const { error } = await actors.admin
+      .from('garage_profiles')
+      .insert({ user_id: actors.userA.id, garage_name: 'Second' })
+
+    expect(error?.code).toBe('23505')
+    expect(await readProfiles(actors.userA.id)).toEqual([before])
+  })
+
+  test('the profile is deleted with the user', async () => {
+    const profile = await signUp({ garage_name: 'Garage Test' })
+
+    expect(await readProfiles(profile.user_id)).toEqual([])
+  })
+
+  test('the migration gives one profile with a null name to each existing user', async () => {
+    const directory = fileURLToPath(new URL('../../supabase/migrations/', import.meta.url))
+    const file = readdirSync(directory).find((name) => name.endsWith('_garage_profiles.sql'))
+    if (!file) throw new Error('The migration of garage_profiles is missing')
+
+    await rollBackAfter(db, async () => {
+      await db.query(`
+        drop table public.garage_profiles cascade;
+        drop function public.create_garage_profile() cascade;
+      `)
+      await db.query(
+        `update auth.users set raw_user_meta_data = '{"garage_name": "Old"}' where id = $1`,
+        [actors.userA.id],
+      )
+      await db.query(readFileSync(directory + file, 'utf8'))
+
+      const { rows } = await db.query(
+        `select users.id, count(profiles.id)::int as profiles, max(garage_name) as name
+        from auth.users left join public.garage_profiles as profiles on user_id = users.id
+        where users.id = any($1) group by users.id`,
+        [[actors.userA.id, actors.userB.id]],
+      )
+      expect(rows).toHaveLength(2)
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { id: actors.userA.id, profiles: 1, name: null },
+          { id: actors.userB.id, profiles: 1, name: null },
+        ]),
+      )
+    })
+  })
+})
+
+describe('access of the client', () => {
+  let ofA: GarageProfile
+  let ofB: GarageProfile
+
+  const asA = () => actors.userA.client.from('garage_profiles')
+  const updateOfA = (values: object) => asA().update(values).eq('user_id', actors.userA.id)
+
+  beforeEach(async () => {
+    const { error } = await actors.admin
+      .from('garage_profiles')
+      .update({ garage_name: 'Before', phone: null, logo_path: null })
+      .in('user_id', [actors.userA.id, actors.userB.id])
+    if (error) throw error
+    ofA = await readProfile(actors.userA.id)
+    ofB = await readProfile(actors.userB.id)
+  })
+
+  async function expectNothingChanged() {
+    expect(await readProfiles(actors.userA.id)).toEqual([ofA])
+    expect(await readProfiles(actors.userB.id)).toEqual([ofB])
+  }
+
+  test('each user reads exactly their profile', async () => {
+    const a = await asA().select()
+    const b = await actors.userB.client.from('garage_profiles').select()
+
+    expect(a.error).toBeNull()
+    expect(a.data).toEqual([ofA])
+    expect(b.error).toBeNull()
+    expect(b.data).toEqual([ofB])
+  })
+
+  test('A updates the name, the phone and the logo of their profile', async () => {
+    const values = {
+      garage_name: 'Garage A',
+      phone: '01 02 03 04 05',
+      logo_path: `${actors.userA.id}/logo.png`,
+    }
+    const { error } = await updateOfA(values)
+
+    expect(error).toBeNull()
+    expect(await readProfile(actors.userA.id)).toEqual({ ...ofA, ...values })
+    expect(await readProfile(actors.userB.id)).toEqual(ofB)
+  })
+
+  test('A neither reads nor updates the profile of B', async () => {
+    const read = await asA().select().eq('user_id', actors.userB.id)
+    const update = await asA()
+      .update({ garage_name: 'Forged' })
+      .eq('user_id', actors.userB.id)
+      .select()
+
+    expect(read).toMatchObject({ error: null, data: [] })
+    expect(update).toMatchObject({ error: null, data: [] })
+    await expectNothingChanged()
+  })
+
+  test.each([
+    ['id', () => crypto.randomUUID()],
+    ['user_id', () => actors.userB.id],
+    ['stripe_customer_id', () => 'cus_forged'],
+    ['utm', () => ({ source: 'forged' })],
+    ['created_at', () => '2000-01-01T00:00:00Z'],
+  ])('A cannot update %s, alone or with an allowed column', async (column, forge) => {
+    const alone = await updateOfA({ [column]: forge() })
+    const together = await updateOfA({ garage_name: 'Forged', [column]: forge() })
+
+    expect(alone.error?.code).toBe('42501')
+    expect(together.error?.code).toBe('42501')
+    await expectNothingChanged()
+  })
+
+  test('A cannot insert, upsert or delete', async () => {
+    const values = { user_id: actors.userA.id, garage_name: 'Forged' }
+    const insert = await asA().insert(values)
+    const upsert = await asA().upsert(values, { onConflict: 'user_id' })
+    const remove = await asA().delete().eq('user_id', actors.userA.id)
+
+    expect(insert.error?.code).toBe('42501')
+    expect(upsert.error?.code).toBe('42501')
+    expect(remove.error?.code).toBe('42501')
+    await expectNothingChanged()
+  })
+
+  test('the visitor is denied', async () => {
+    const table = () => actors.anonymous.from('garage_profiles')
+    const answers = [
+      await table().select(),
+      await table().update({ garage_name: 'Forged' }).eq('user_id', actors.userA.id),
+      await table().insert({ user_id: actors.userA.id }),
+      await table().delete().eq('user_id', actors.userA.id),
+    ]
+
+    expect(answers.map(({ error }) => error?.code)).toEqual(['42501', '42501', '42501', '42501'])
+    await expectNothingChanged()
+  })
+
+  test.each<[string, () => Partial<GarageProfile>]>([
+    ['null values', () => ({ garage_name: null, phone: null, logo_path: null })],
+    ['a name of 1 character', () => ({ garage_name: 'é' })],
+    ['a name of 80 characters', () => ({ garage_name: 'é'.repeat(80) })],
+    ['a phone of 1 character', () => ({ phone: '1' })],
+    ['a phone of 30 characters', () => ({ phone: '1'.repeat(30) })],
+    ['a logo path of 255 characters', () => ({ logo_path: `${ofA.user_id}/`.padEnd(255, 'a') })],
+  ])('accepts %s', async (_, values) => {
+    const { error } = await updateOfA(values())
+
+    expect(error).toBeNull()
+    expect(await readProfile(actors.userA.id)).toEqual({ ...ofA, ...values() })
+  })
+
+  test.each<[string, () => Partial<GarageProfile>]>([
+    ['an empty name', () => ({ garage_name: '' })],
+    ['a name of 81 characters', () => ({ garage_name: 'a'.repeat(81) })],
+    ['a name that starts with a space', () => ({ garage_name: ' Garage' })],
+    ['a name that ends with a no-break space', () => ({ garage_name: 'Garage ' })],
+    ['an empty phone', () => ({ phone: '' })],
+    ['a phone of 31 characters', () => ({ phone: '1'.repeat(31) })],
+    ['an empty logo path', () => ({ logo_path: '' })],
+    ['a logo path under the prefix of B', () => ({ logo_path: `${ofB.user_id}/logo.png` })],
+    ['a logo path without the slash', () => ({ logo_path: `${ofA.user_id}logo.png` })],
+    ['a logo path with ..', () => ({ logo_path: `${ofA.user_id}/../${ofB.user_id}/logo.png` })],
+    ['a logo path of 256 characters', () => ({ logo_path: `${ofA.user_id}/`.padEnd(256, 'a') })],
+  ])('refuses %s', async (_, values) => {
+    const { error } = await updateOfA(values())
+
+    expect(error?.code).toBe('23514')
+    await expectNothingChanged()
+  })
+})
+
+test('two profiles cannot share a Stripe customer', async () => {
+  await rollBackAfter(db, async () => {
+    const update = (userId: string) =>
+      db.query(
+        `update public.garage_profiles set stripe_customer_id = 'cus_test' where user_id = $1`,
+        [userId],
+      )
+    await update(actors.userA.id)
+
+    await expect(update(actors.userB.id)).rejects.toMatchObject({ code: '23505' })
+  })
+})
