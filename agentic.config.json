@@ -1,0 +1,31 @@
+{
+  "defaultBranch": "main",
+  "storyBranchPrefix": "story/",
+  "tracker": {
+    "kind": "linear",
+    "team": "BON",
+    "statuses": {
+      "backlog": "Backlog",
+      "todo": "Todo",
+      "inProgress": "In Progress",
+      "inReview": "In Review",
+      "done": "Done"
+    }
+  },
+  "reviewChecklists": "docs/agents",
+  "ci": { "informativeChecks": [] },
+  "budgets": {
+    "spec": { "maxTurns": 60, "maxUsd": 8, "maxMinutes": 30, "maxTokens": 2000000 },
+    "ticket": { "maxTurns": 200, "maxUsd": 30, "maxMinutes": 120, "maxTokens": 8000000 },
+    "story": { "maxTurns": 150, "maxUsd": 20, "maxMinutes": 600, "maxTokens": 4000000 }
+  },
+  "migrations": {
+    "paths": ["**/migrations/**/*.sql"],
+    "destructivePatterns": [
+      "\\bDROP\\s+(TABLE|COLUMN|SCHEMA|DATABASE|INDEX|CONSTRAINT|TYPE)\\b",
+      "\\bTRUNCATE\\b",
+      "\\bALTER\\s+TABLE\\b[^;]*\\bALTER\\s+COLUMN\\b[^;]*\\bTYPE\\b",
+      "\\bDELETE\\s+FROM\\b"
+    ]
+  }
+}

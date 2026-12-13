@@ -4,6 +4,11 @@
 .env.*
 !.env.example
 
+# Keys
+*.pem
+*.key
+supabase/signing_keys.json
+
 # Dependencies and build output
 node_modules/
 dist/
