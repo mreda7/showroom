@@ -1,0 +1,95 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+
+/* Dark theme only: index.html always carries the class, for the `dark:` styles of Shadcn. */
+@custom-variant dark (&:is(.dark *));
+
+/* Single source of the design values. The background is repeated in index.html and vite.config.ts. */
+:root {
+  color-scheme: dark;
+
+  --background: #0e0f11;
+  --foreground: #f3f5f9;
+  --card: #13171c;
+  --card-foreground: var(--foreground);
+  --raised: #1c2025;
+  --selected: #1f2415;
+  --muted-foreground: #9a9ea8;
+  --primary: #c7e929;
+  --primary-foreground: #0e0f11;
+  --badge: #acca29;
+  --border: #31353a;
+  --input: #35363a;
+  --ring: var(--foreground);
+
+  /* Names that Shadcn components expect. */
+  --secondary: var(--raised);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--raised);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: var(--background);
+
+  /* Cleared by the sticky tab bar when a focused element scrolls into view. */
+  --tab-bar-height: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-heading: 'Space Grotesk Variable', sans-serif;
+
+  /* Fields use `rounded-md`; cards and buttons use `rounded-xl`, as in Shadcn. */
+  --radius-md: 1rem;
+  --radius-xl: 1.5rem;
+  --shadow-glow: 0 0 2rem color-mix(in srgb, var(--primary) 35%, transparent);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-raised: var(--raised);
+  --color-selected: var(--selected);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-badge: var(--badge);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    scroll-padding-bottom: var(--tab-bar-height);
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-bold;
+  }
+}
+
+/* 448 px of content at most, 20 px from the edges, clear of a notch in landscape. */
+@utility column {
+  width: 100%;
+  max-width: calc(28rem + 2.5rem);
+  margin-inline: auto;
+  padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+}

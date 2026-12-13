@@ -1,0 +1,140 @@
+# Environments
+
+|             | Local                | Preview                                     | Production                                                     |
+| ----------- | -------------------- | ------------------------------------------- | -------------------------------------------------------------- |
+| Application | `pnpm dev`           | Vercel, one address for each pull request   | Vercel, from `main`                                            |
+| Database    | Local Supabase stack | The preview Supabase project, shared by all | The production Supabase project                                |
+| Migrations  | `pnpm db:reset`      | `database.yml`, on a pull request to `main` | `database.yml`, after the merge, once a human approves the run |
+| Emails      | Local mailbox        | Supabase's default service                  | Supabase's default service                                     |
+| Data        | Fictitious           | Fictitious only                             | Real                                                           |
+
+This repository is public. This file holds names and steps, never a key, a password or a token.
+
+## Setup
+
+### 1. Supabase
+
+Create two projects in an EU region, one for preview and one for production. Then, in each one:
+
+1. Note the project ref: 20 letters, in **Project Settings → General**.
+2. In **Authentication → URL Configuration**, set the addresses:
+
+|               | Preview project                                          | Production project                      |
+| ------------- | -------------------------------------------------------- | --------------------------------------- |
+| Site URL      | The Vercel address of a branch that stays                | The exact production address            |
+| Redirect URLs | `https://<vercel project>-*-<vercel team>.vercel.app/**` | Exact HTTPS addresses, without wildcard |
+
+Production never lists `localhost`, nor a `vercel.app` address other than its own. An address that is
+not listed is replaced by the site URL.
+
+The default email service sends 2 messages an hour, and only to members of the Supabase team.
+
+### 2. Host names in this repository
+
+They are public: every browser that opens the application sees them.
+
+1. Write both hosts (`<project ref>.supabase.co`) in `SUPABASE_HOSTS`, in `tooling/environments.ts`.
+2. Add `https://<host>` for both to `connect-src` in `vercel.json`, preview first, after `'self'`.
+3. Run `pnpm test`: it compares the two files.
+
+A deployed build fails while its host is missing, or when its variables belong to the other
+environment.
+
+### 3. Sentry
+
+Create a project in the EU region. In its security settings, turn on **Prevent Storing of IP
+Addresses**. Copy its DSN: the host ends with `.ingest.de.sentry.io`, or the build fails.
+
+### 4. Vercel
+
+Link one project to this repository, with `main` as production branch. Check that the plan allows
+commercial use. Then:
+
+1. Set these variables, once for **Preview** and once for **Production**:
+
+| Variable                        | Value                                               |
+| ------------------------------- | --------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | `https://<host>` of the project of that environment |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable key of the same project                 |
+| `VITE_SENTRY_DSN`               | DSN of the Sentry project                           |
+| `VITE_APP_ENV`                  | `preview` or `production`                           |
+
+2. Keep **Automatically expose System Environment Variables** on. The build check reads `VERCEL_ENV`,
+   and the error reports use the commit.
+3. Keep **Standard Protection** on (**Deployment Protection**), so that a preview asks for a login.
+4. Keep **Git Fork Protection** on (**Security**), so that a fork is deployed only after an approval.
+
+### 5. GitHub
+
+Create the environments `preview` and `production`, each with its own secrets:
+
+| Secret                  | Value                                  |
+| ----------------------- | -------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN` | Access token limited to that project   |
+| `SUPABASE_PROJECT_REF`  | Ref of the project of that environment |
+| `SUPABASE_DB_PASSWORD`  | Database password of the same project  |
+
+`production` accepts only the branch `main` and requires a reviewer.
+
+**The two access tokens are different, and each one reaches a single project.** Any branch of this
+repository can use the secrets of `preview`, before any review: a token with the full access of an
+account would open production too. In Supabase, **Account → Access Tokens**:
+
+1. Create one token for each project. Limit it to that project, with **Project settings**,
+   **Connection pooling**, **API keys** and **API key secrets** in read only
+   ([source](https://supabase.com/docs/guides/platform/personal-access-tokens), checked 2026-12-13).
+   Without **Connection pooling**, `supabase link` succeeds, then the migrations stop on "IPv6 is not
+   supported": GitHub only reaches the database through the pooler. The access of a token cannot be
+   changed later: create a new one. The migrations themselves use the database password.
+2. Never use a token with the **Legacy** badge, nor the one of `supabase login`: they have full access.
+3. Check the preview token: this command, with the token typed at the prompt, lists only the preview
+   project.
+
+   ```bash
+   read -rs SUPABASE_ACCESS_TOKEN && export SUPABASE_ACCESS_TOKEN
+   pnpm exec supabase projects list
+   unset SUPABASE_ACCESS_TOKEN
+   ```
+
+The two database passwords are different too.
+
+## Migrations
+
+`.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
+`supabase/migrations/`. It does nothing for a fork. A failure makes it red.
+
+- **Never edit or delete a migration that reached a hosted project.** Add a new one. Otherwise the
+  next run stops, because the history of the database and the files differ.
+- All pull requests share one preview database. While two of them add different migrations, the second
+  run stops and changes nothing: merge the first one, update the branch of the second, run it again.
+- A pull request that is closed without a merge leaves its migrations in the preview database. Remove
+  them there by hand before the next run: `supabase migration repair`, after undoing the changes.
+
+## Checks after a deployment
+
+On preview, signed in to Vercel. On production, do steps 1 to 3 and 5 after each change of this setup.
+
+1. Open `/vehicules` directly: the page loads. `/manifest.webmanifest` and `/sw.js` show a file, not
+   the page.
+2. In the developer tools, **Network**, select the page: the response has the five headers of
+   `vercel.json`. Open both tabs: **Console** shows no CSP error.
+3. The Vercel build is green: the build check compared the Supabase address with the environment. Once
+   the application calls Supabase (first auth screen), **Network** also shows only that host.
+4. In **Console**, run the line below. In Sentry, the error is under `preview`, without the address.
+   The page view is under `preview` too, as `/vehicules`, without a query string.
+
+   ```js
+   setTimeout(() => {
+     throw new Error('Test fake.person@example.test')
+   })
+   ```
+
+5. Ask for a password recovery email for a member of the Supabase team, in **Authentication → Users**:
+   it arrives, and its link opens this environment.
+6. Ask for one with a foreign address, with the publishable key. The link must lead to the site URL:
+
+   ```bash
+   curl -X POST "https://<host>/auth/v1/recover?redirect_to=https://attacker.example" \
+     -H "apikey: <publishable key>" -H "Content-Type: application/json" \
+     -d '{"email":"<team member>"}'
+   ```

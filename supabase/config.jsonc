@@ -1,0 +1,33 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local development only. A setting that is not here keeps the default of the CLI:
+  // https://supabase.com/docs/guides/local-development/cli/config
+  "project_id": "showroom-flash",
+
+  "api": {
+    "port": 54321,
+    // The guard of tests/integration reads this list: every table of these schemas needs RLS.
+    "schemas": ["public", "graphql_public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000,
+  },
+
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17,
+    "seed": { "enabled": false },
+  },
+
+  "studio": { "port": 54323 },
+  "local_smtp": { "port": 54324 },
+
+  "auth": {
+    // The address of `pnpm dev`.
+    "site_url": "http://localhost:5173",
+    "additional_redirect_urls": [],
+  },
+
+  // Local log explorer: not used, and the slowest service to start.
+  "analytics": { "enabled": false },
+}
