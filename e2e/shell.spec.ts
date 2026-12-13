@@ -63,7 +63,7 @@ test('the end of a tall page stays above the tab bar, safe area included', async
 })
 
 test('both labels are readable at 375 px, without horizontal scroll', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/vehicules/nouveau')
 
   const root = page.locator('html')
   expect(await root.evaluate((html) => html.scrollWidth)).toBe(375)
