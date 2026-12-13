@@ -8,6 +8,7 @@ import {
   setExtra,
   setTag,
   setUser,
+  type Event as SentryEvent,
 } from '@sentry/react'
 import { act } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
@@ -225,4 +226,26 @@ test('drops what the filter cannot read, and any other kind of item', async () =
     [[{ type: 'client_report' }, { timestamp: 1, discarded_events: [] }]],
   ])
   expect(send).not.toHaveBeenCalled()
+})
+
+test('describes a request with the parts that are known only', async () => {
+  const send = vi.fn<(envelope: unknown) => Promise<object>>(() => Promise.resolve({}))
+  const transport = filteredTransport(() => ({ send, flush: () => Promise.resolve(true) }))({
+    url: DSN,
+    recordDroppedEvent: () => undefined,
+  })
+  const ids = { trace_id: '1', span_id: '2', start_timestamp: 1, status: 'ok', op: 'http.client' }
+  const known = { 'url.full': 'https://project.example.test/rest/v1/vehicles' }
+  const trace: SentryEvent = {
+    type: 'transaction',
+    spans: [
+      { ...ids, data: known },
+      { ...ids, data: {} },
+    ],
+  }
+
+  await transport.send([{ event_id: '1', sent_at: '' }, [[{ type: 'transaction' }, trace]]])
+  const sentText = JSON.stringify(send.mock.calls)
+  expect(sentText).toContain('"description":"project.example.test/rest/v1/vehicles"')
+  expect(sentText).not.toContain('undefined')
 })

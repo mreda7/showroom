@@ -151,3 +151,34 @@ test.each([
 ])('redactText still keeps "%s"', (text) => {
   expect(redactText(text)).toBe(text)
 })
+
+test.each([
+  String.raw`{\"refresh_token\":\"opaque-value\"}`,
+  'password: "first opaque-value"',
+  String.raw`password: "first \" opaque-value"`,
+  'password="first opaque-value"',
+  "secret = 'first opaque-value'",
+  'token: Bearer opaque-value',
+  'Authorization: Basic opaque-value',
+])('redactText removes the whole secret of %s', (text) => {
+  expect(redactText(text)).not.toContain('opaque-value')
+})
+
+test('redactText keeps what follows a secret', () => {
+  expect(redactText('{"refresh_token":"opaque-value","status":401}')).toBe(
+    '{"refresh_token":[filtered],"status":401}',
+  )
+})
+
+test.each(['1234-la-75', '1234la75', '1234-cv-75', '1234 la-75'])(
+  'redactText removes the old plate %s, whose letters are a word',
+  (plate) => {
+    expect(redactText(`vehicle ${plate}, sold`)).toBe('vehicle [plate], sold')
+  },
+)
+
+test('redactText reads a text encoded several times', () => {
+  const twice = encodeURIComponent(encodeURIComponent('06 39 98 12 34'))
+
+  expect(redactText(`GET /vehicles/${twice} failed`)).toBe('GET /vehicles/[phone] failed')
+})
