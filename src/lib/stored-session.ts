@@ -17,22 +17,59 @@ function withStorage<T>(action: (storage: Storage) => T): T | undefined {
 export const hasStoredSession = () =>
   Boolean(withStorage((storage) => storage.getItem(SESSION_KEY)))
 
-/** Signs this browser out. The session provider then changes the page. */
-export async function closeSession(): Promise<void> {
-  // Without network, the client would first try for half a minute to renew a session that expired.
-  if (!navigator.onLine) withStorage((storage) => storage.removeItem(SESSION_KEY))
-  await logOut(supabase)
+/** The client renews a session that ends within this time before it does anything else. */
+const RENEWAL_MARGIN_MS = 90_000
+
+const needsRenewal = (session: string) => {
+  const { expires_at: expiresAt = 0 } = JSON.parse(session) as { expires_at?: number }
+  return expiresAt * 1000 - Date.now() < RENEWAL_MARGIN_MS
 }
 
-export const isRecovering = () => Boolean(withStorage((storage) => storage.getItem(RECOVERY_KEY)))
+/**
+ * Signs this browser out. `SessionProvider` then changes the page, here and in the other tabs.
+ *
+ * With a bad network, the client first tries for half a minute to renew an old session. So this one
+ * is only forgotten: the client drops the answer of a renewal when the storage changed meanwhile.
+ */
+export async function closeSession(): Promise<void> {
+  const isForgotten = withStorage((storage) => {
+    const session = storage.getItem(SESSION_KEY)
+    if (!session || !needsRenewal(session)) return false
+    storage.removeItem(SESSION_KEY)
+    return true
+  })
+  if (!isForgotten) return logOut(supabase)
+  // The browser only tells the other tabs.
+  window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY, newValue: null }))
+}
+
+/** Calls back when the stored session disappears, in this tab or another one. */
+export function onSessionForgotten(callback: () => void): () => void {
+  const listener = ({ key, newValue }: StorageEvent) => {
+    if (key === SESSION_KEY && newValue === null) callback()
+  }
+  window.addEventListener('storage', listener)
+  return () => {
+    window.removeEventListener('storage', listener)
+  }
+}
+
+/** Only when the browser forbids the storage. Otherwise the other tabs could not end a recovery. */
+let isRecoveringInMemory = false
+
+export const isRecovering = () =>
+  isRecoveringInMemory || Boolean(withStorage((storage) => storage.getItem(RECOVERY_KEY)))
 
 export const startRecovery = () => {
-  withStorage((storage) => {
+  const isStored = withStorage((storage) => {
     storage.setItem(RECOVERY_KEY, 'true')
+    return true
   })
+  isRecoveringInMemory = !isStored
 }
 
 export const endRecovery = () => {
+  isRecoveringInMemory = false
   withStorage((storage) => {
     storage.removeItem(RECOVERY_KEY)
   })

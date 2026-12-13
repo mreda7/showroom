@@ -18,8 +18,12 @@ export function ForgotPasswordPage() {
         label="Recevoir un lien"
         sentText="Si un compte existe avec cette adresse, un email vient d’être envoyé. Ouvrez le lien qu’il contient pour choisir un nouveau mot de passe."
         requestedAt={requestedAt}
-        send={(email) => askForRecovery(supabase, email, window.location.origin)}
-        onRequested={setRequestedAt}
+        send={async (email) => {
+          const answer = await askForRecovery(supabase, email, window.location.origin)
+          // The other answers do not depend on the account: the user can try again at once.
+          if (answer.result === 'accepted') setRequestedAt(Date.now())
+          return answer
+        }}
       />
       <TextLink to="/connexion">Retour à la connexion</TextLink>
     </PublicPage>

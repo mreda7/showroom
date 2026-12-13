@@ -1,7 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { SessionContext, type SessionState } from '@/lib/session'
-import { endRecovery, hasStoredSession, isRecovering, startRecovery } from '@/lib/stored-session'
+import {
+  endRecovery,
+  hasStoredSession,
+  isRecovering,
+  onSessionForgotten,
+  startRecovery,
+} from '@/lib/stored-session'
 import { supabase } from '@/lib/supabase'
 
 /** What can be shown before the client answers. */
@@ -26,7 +32,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       else if (event === 'USER_UPDATED' || !isSignedIn) endRecovery()
       setSession(!isSignedIn ? 'signed out' : isRecovering() ? 'recovering' : 'signed in')
     })
+    const stopListening = onSessionForgotten(() => {
+      endRecovery()
+      setSession('signed out')
+    })
     return () => {
+      stopListening()
       data.subscription.unsubscribe()
     }
   }, [])

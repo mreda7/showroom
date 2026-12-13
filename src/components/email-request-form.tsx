@@ -25,8 +25,8 @@ interface EmailRequestFormProps {
   address?: string
   /** When the last request ended, in milliseconds. */
   requestedAt?: number
+  /** Also sets `requestedAt`. */
   send: (email: string) => Promise<Answer>
-  onRequested: (requestedAt: number) => void
 }
 
 /** Asks for an email with a link, at most once a minute. */
@@ -36,7 +36,6 @@ export function EmailRequestForm({
   address,
   requestedAt,
   send,
-  onRequested,
 }: EmailRequestFormProps) {
   const [notice, setNotice] = useState<Notice>({})
   const form = useInvalidFocus(notice)
@@ -56,8 +55,6 @@ export function EmailRequestForm({
     setPending(true)
     const answer = await send(email)
     setPending(false)
-    // Whatever the answer: the delay says nothing about the account.
-    onRequested(Date.now())
     if (answer.result === 'accepted') setNotice({ sent: true })
     else if (answer.result === 'invalid_email' && !address) {
       setNotice({ emailError: explain(answer) })

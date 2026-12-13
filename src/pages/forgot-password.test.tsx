@@ -90,3 +90,13 @@ test('the button says that the request runs', async () => {
 
   expect(await screen.findByRole('button', { name: 'Envoi en cours…' })).toBeDisabled()
 })
+
+test('after a failure, the user can try again at once', async () => {
+  server.answer('offline')
+  await askFor(EMAIL)
+  await screen.findByRole('alert')
+
+  server.answer({ status: 200, body: {} })
+  fireEvent.click(send())
+  expect(await screen.findByText(SENT)).toBeVisible()
+})

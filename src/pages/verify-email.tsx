@@ -39,9 +39,11 @@ export function VerifyEmailPage() {
         sentText="Si un compte attend une confirmation, un nouvel email vient d’être envoyé."
         address={address}
         requestedAt={requestedAt}
-        send={(email) => resendConfirmation(supabase, email, window.location.origin)}
-        onRequested={(at) => {
-          setPendingEmail({ address, requestedAt: at })
+        send={async (email) => {
+          const answer = await resendConfirmation(supabase, email, window.location.origin)
+          // Whatever the answer: the delay says nothing about the account.
+          setPendingEmail({ address, requestedAt: Date.now() })
+          return answer
         }}
       />
       {address && <TextLink to="/inscription">Utiliser une autre adresse</TextLink>}
