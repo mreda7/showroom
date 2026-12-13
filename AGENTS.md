@@ -2,7 +2,7 @@
 
 Web application for car dealers, with a French user interface. Stack: React, Vite, TypeScript,
 Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage), local only for now. Edge
-Functions, hosted projects and Vercel come with later tickets.
+Functions and hosted projects come with later tickets.
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
 (skills `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`,
@@ -11,16 +11,19 @@ Machine settings: `agentic.config.json`.
 
 ## Map
 
-| Path                  | What                                                                              |
-| --------------------- | --------------------------------------------------------------------------------- |
-| `src/`                | The application. `@/` is an alias of this directory.                              |
-| `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.         |
-| `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                      |
-| `src/lib/supabase.ts` | Browser Supabase client.                                                          |
-| `supabase/`           | Configuration of the local stack and `migrations/`.                               |
-| `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.     |
-| `tooling/`            | Build checks: allow-list of the `VITE_*` variables.                               |
-| `.github/workflows/`  | `ci.yml` (checks, integration, secret scan) and `agentic-pr-checks.yml` (copied). |
+| Path                  | What                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| `src/`                | The application. `@/` is an alias of this directory.                                   |
+| `src/routes.tsx`      | Every route. Pages are in `src/pages/`; `AppShell` is the layout with the tabs.        |
+| `src/index.css`       | Design tokens: colors, fonts, radii. The only file with raw colors in `src/`.          |
+| `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.              |
+| `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                           |
+| `src/lib/supabase.ts` | Browser Supabase client.                                                               |
+| `supabase/`           | Configuration of the local stack and `migrations/`.                                    |
+| `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.          |
+| `e2e/`                | Playwright tests, on the production build.                                             |
+| `tooling/`            | Build checks: allow-list of the `VITE_*` variables.                                    |
+| `.github/workflows/`  | `ci.yml` (checks, integration, e2e, secret scan) and `agentic-pr-checks.yml` (copied). |
 
 ## Commands
 
@@ -30,13 +33,15 @@ typecheck: pnpm typecheck
 lint: pnpm lint
 test: pnpm test
 integration: pnpm test:integration
-e2e: none
+e2e: pnpm test:e2e
 format-check: pnpm format:check
 ```
 
 Also: `pnpm dev` (local server), `pnpm build` (writes `dist/`), `pnpm format` (fixes the format).
 `pnpm db:start`, `pnpm db:stop` and `pnpm db:reset` (applies every migration from zero) drive the
 local Supabase stack. They need Docker, and so do the integration tests; `pnpm test` does not.
+The end-to-end tests need a browser: `pnpm exec playwright install --only-shell chromium`, once per
+Playwright version. They build the application and serve it on port 4173.
 
 ## Rules
 
@@ -69,5 +74,5 @@ None.
 
 ## UI
 
-Shadcn UI components, styled by the Tailwind theme of `src/index.css`. No dedicated skill or agent
-builds screens.
+Shadcn UI components, styled by the Tailwind theme of `src/index.css`. Dark theme only. A page starts
+with the `Page` component. No dedicated skill or agent builds screens.
