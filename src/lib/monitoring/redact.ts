@@ -4,36 +4,59 @@ const URLS = /\b(?:https?|wss?|blob|data|file):[^\s"'<>`)\]}]+/gi
 /** A value in a query or a fragment, and in any text the parameters that carry a secret. */
 const PARAMETERS =
   /([?#&][\w.[\]-]+|\b(?:code|\w*token(?:_hash)?|api_?key|password|secret))=[^\s&#"'<>),;]+/gi
+/** A secret in an object or a sentence, such as `"refresh_token":"…"`. */
+const SECRETS = /\b(\w*token(?:_hash)?|api_?key|password|secret)["']?\s*:\s*["']?[^\s&"'<>),;}]+/gi
 const JWTS = /\beyJ[\w-]+(?:\.[\w-]*)*/g
 const UUIDS = /\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi
 /** Bounded on purpose: a long text without any `@` must stay fast to read. */
 const EMAILS = /[^\s@"'<>(),;:=/?&#]{1,64}(?:@|%40)[^\s@"'<>(),;:=/?&#]{1,255}/gi
 /** French numbers, then any other number in the international format. */
 const PHONES =
-  /(?<!\d)(?:(?:(?:\+|%2B|00)33[\s.-]*(?:\(0\)[\s.-]*)?|0)[1-9](?:[\s.-]{0,2}\d{2}){4}|\+\d(?:[\s.-]?\d){7,14})(?!\d)/gi
-/** Current plates (AB-123-CD) in any case, then the ones from before 2009 (1234 AB 75). */
+  /(?<!\d)(?:(?:(?:\+|%2B|00)33[\s.-]*(?:\(0\)[\s.-]*)?|0)[1-9](?:(?:[\s.-]{0,2}\d{2}){4}|(?:\/\d{2}){4})|\+\d(?:[\s.-]?\d){7,14})(?!\d)/gi
+/** Current plates (AB-123-CD), then the ones from before 2009 (1234 AB 75), in any case. */
 const PLATES = /(?<![\p{L}\d])([a-z]{2})([\s._-]{0,2})\d{3}[\s._-]{0,2}([a-z]{2})(?![\p{L}\d])/giu
-const OLD_PLATES = /(?<![\p{L}\d])\d{1,4}[\s-]?[A-Z]{2,3}[\s-]?(?:\d{2}|2[AB]|97\d)(?![\p{L}\d])/gu
+const OLD_PLATES =
+  /(?<![\p{L}\d])\d{1,4}[\s-]?([a-z]{2,3})[\s-]?(?:\d{2}|2[ab]|97\d)(?![\p{L}\d])/giu
 
-/** "de 120 km" has the shape of a plate. */
-const SHORT_WORD = /^(?:de|du|et|en|un|le|la|au|ou|of|to|at|in|is|by)$/i
+/** "de 120 km" and "3 sur 10" have the shape of a plate. */
+const SHORT_WORD = /^(?:de|du|et|en|un|le|la|au|ou|sur|par|of|to|at|in|is|by)$/i
 const UNIT = /^(?:km|kg|ch|cv|kw|cm|mm|ms|go|mo|ko)$/
+
+/** `%20` becomes a space. What is not valid stays as it is. */
+function decode(text: string): string {
+  return text.replace(/(?:%[\da-f]{2})+/gi, (encoded) => {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      return encoded
+    }
+  })
+}
+
+const redactLinksAndAccounts = (text: string) =>
+  text
+    .replace(URLS, redactUrl)
+    .replace(PARAMETERS, '$1=[filtered]')
+    .replace(SECRETS, '$1: [filtered]')
+    .replace(JWTS, '[token]')
+    .replace(EMAILS, '[email]')
 
 /** Filters a free text, such as the message of an error. */
 export function redactText(text: string): string {
-  return text
-    .replace(URLS, redactUrl)
-    .replace(PARAMETERS, '$1=[filtered]')
-    .replace(JWTS, '[token]')
+  // Before decoding too: a decoded space would cut an address or an account in two.
+  return redactLinksAndAccounts(decode(redactLinksAndAccounts(text)))
     .replace(UUIDS, ':id')
-    .replace(EMAILS, '[email]')
     .replace(PHONES, '[phone]')
     .replace(PLATES, (plate: string, start: string, separator: string, end: string) =>
       separator.trim() === '' && separator && SHORT_WORD.test(start) && UNIT.test(end)
         ? plate
         : '[plate]',
     )
-    .replace(OLD_PLATES, '[plate]')
+    .replace(OLD_PLATES, (plate: string, letters: string) =>
+      letters === letters.toLowerCase() && (SHORT_WORD.test(letters) || UNIT.test(letters))
+        ? plate
+        : '[plate]',
+    )
 }
 
 /** A word of a route or of an API, such as `vehicules` or `v1`. Anything else may name someone. */

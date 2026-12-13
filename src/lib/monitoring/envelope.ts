@@ -72,6 +72,7 @@ function filterRequest(data: SpanJSON['data']): SpanJSON['data'] {
 function filterSpan(span: SpanJSON): SpanJSON {
   const isRequest = span.op === 'http.client'
   const data = isRequest ? filterRequest(span.data) : {}
+  const { 'http.request.method': method, 'server.address': host, 'url.path': path } = data
   return {
     trace_id: span.trace_id,
     span_id: span.span_id,
@@ -80,9 +81,8 @@ function filterSpan(span: SpanJSON): SpanJSON {
     timestamp: span.timestamp,
     op: operation(span.op),
     status: operation(span.status) ?? 'unknown',
-    description: isRequest
-      ? `${data['http.request.method']} ${data['server.address']}${data['url.path']}`
-      : undefined,
+    description:
+      isRequest && host ? [method, `${host}${path}`].filter(Boolean).join(' ') : undefined,
     data,
   }
 }

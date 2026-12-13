@@ -99,3 +99,55 @@ test.each([
 ])('redactUrl turns %s into %s', (url, expected) => {
   expect(redactUrl(url)).toBe(expected)
 })
+
+test.each([
+  ['a phone number', 'GET /vehicles/06%2039%2098%2012%2034 failed', 'GET /vehicles/[phone] failed'],
+  ['a plate', 'GET /vehicles/AB%20123%20CD failed', 'GET /vehicles/[plate] failed'],
+  ['an old plate', 'GET /vehicles/1234%20AB%2075 failed', 'GET /vehicles/[plate] failed'],
+  ['a token', 'link access_token%3Dabc refused', 'link access_token=[filtered] refused'],
+  [
+    'an address',
+    'to https%3A%2F%2Fapp.example.test%2Fgarages%2F42%3Fa%3D1 refused',
+    'to https://app.example.test/garages/:id refused',
+  ],
+])('redactText removes %s from encoded text', (_case, text, expected) => {
+  expect(redactText(text)).toBe(expected)
+})
+
+test('redactText reads a text with an invalid encoding', () => {
+  expect(redactText(`100% of %E9 for ${EMAIL}`)).toBe('100% of %E9 for [email]')
+})
+
+test('an encoded space does not cut an address before its end', () => {
+  expect(redactText('GET https://api.example.test/garages/jean%20dupont/42 failed')).toBe(
+    'GET https://api.example.test/garages/:id/:id failed',
+  )
+})
+
+test.each(['1234 ab 75', '1234ab75', '1234-ab-75'])(
+  'redactText removes the old plate %s',
+  (plate) => {
+    expect(redactText(`vehicle ${plate}, sold`)).toBe('vehicle [plate], sold')
+  },
+)
+
+test('redactText removes a phone number written with slashes', () => {
+  expect(redactText('call 06/39/98/12/34, please')).toBe('call [phone], please')
+})
+
+test.each([
+  ['{"refresh_token":"opaque-value"}', 'opaque-value'],
+  ['password: opaque-value', 'opaque-value'],
+])('redactText removes the secret of %s', (text, secret) => {
+  expect(redactText(text)).not.toContain(secret)
+})
+
+test.each([
+  'Photo 3 sur 10',
+  'De 5 à 10, 5 to 10, 10 et 12',
+  '120 km 50 restants',
+  'Le 01/12/2026 14:30',
+  'Error code: 500',
+])('redactText still keeps "%s"', (text) => {
+  expect(redactText(text)).toBe(text)
+})
