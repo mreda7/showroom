@@ -8,7 +8,7 @@ export function NotFoundPage() {
     <Page title="Page introuvable">
       <p className="mb-6 text-muted-foreground">Cette adresse ne correspond à aucune page.</p>
       <Button asChild>
-        <Link to="/">Retour à l'accueil</Link>
+        <Link to="/">Retour à l’accueil</Link>
       </Button>
     </Page>
   )

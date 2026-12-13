@@ -2,7 +2,7 @@
 
 Web application for car dealers, with a French user interface. Stack: React, Vite, TypeScript,
 Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage), local only for now. Edge
-Functions and hosted projects come with later tickets.
+Functions, hosted projects and Vercel environments come with later tickets.
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
 (skills `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`,

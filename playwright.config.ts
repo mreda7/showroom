@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: './e2e',
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // The report is public: without this, it holds the name and the email of the commit author.
+  captureGitInfo: { commit: false, diff: false },
   use: {
     ...devices['Desktop Chrome'],
     baseURL: URL,

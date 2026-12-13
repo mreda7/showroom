@@ -14,15 +14,15 @@ export function AppShell() {
       <Outlet />
       <nav
         aria-label="Navigation principale"
-        className="sticky bottom-0 h-(--tab-bar-height) border-t bg-background pb-[env(safe-area-inset-bottom,0px)]"
+        className="sticky bottom-0 flex min-h-(--tab-bar-height) border-t bg-background pb-[env(safe-area-inset-bottom,0px)]"
       >
-        <ul className="column flex h-full">
+        <ul className="column flex">
           {TABS.map(({ to, label, icon: Icon }) => (
-            <li key={to} className="flex-1">
+            <li key={to} className="flex flex-1">
               <NavLink
                 to={to}
                 end
-                className="flex h-full flex-col items-center justify-center gap-1 rounded-md text-xs whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:text-primary"
+                className="flex flex-1 flex-col items-center justify-center gap-1 rounded-md text-center text-xs text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:text-primary"
               >
                 <Icon aria-hidden className="size-6" />
                 <span>{label}</span>
