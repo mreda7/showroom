@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { preview } from 'vite'
 
+import { test as signedInTest } from './support/signed-in.ts'
+
 /** Opens the application and waits until the service worker answers its requests. */
 async function openControlled(page: Page, url = '/') {
   await page.goto(url)
@@ -68,7 +70,7 @@ test('the page has no inline script', async ({ page }) => {
   for (const script of scripts) expect(script).toContain(' src=')
 })
 
-test('the shell opens without network, on any address', async ({ page, context }) => {
+signedInTest('the shell opens without network, on any address', async ({ page, context }) => {
   await openControlled(page)
   await context.setOffline(true)
 

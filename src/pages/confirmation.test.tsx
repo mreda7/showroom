@@ -63,7 +63,8 @@ test('the session of this browser stays as it was', async () => {
   open(LINK)
   fireEvent.click(await confirm())
 
-  await findTitle('Connexion')
+  // The login page sends a signed-in user to the application.
+  await findTitle('Nouveau véhicule')
   expect(localStorage.getItem(SESSION_KEY)).toBe(before)
 })
 

@@ -1,4 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+
+import { stack } from './acceptance/support/stack.ts'
+import { test } from './support/signed-in.ts'
 
 const BACKGROUND = 'rgb(14, 15, 17)'
 const MUTED = 'rgb(154, 158, 168)'
@@ -34,7 +37,8 @@ test('the page, the tab bar and the buttons use the design tokens', async ({ pag
   await expect(button).toHaveCSS('border-radius', '24px')
   expect((await button.boundingBox())?.height).toBe(56)
 
-  expect(new Set(requests)).toEqual(new Set([new URL(page.url()).origin]))
+  const allowed = [new URL(page.url()).origin, new URL(stack.apiUrl).origin]
+  expect(requests.filter((origin) => !allowed.includes(origin))).toEqual([])
 })
 
 test('the end of a tall page stays above the tab bar, safe area included', async ({ page }) => {
@@ -43,18 +47,17 @@ test('the end of a tall page stays above the tab bar, safe area included', async
   await page.goto('/vehicules')
   expect((await tabBar(page).boundingBox())?.height).toBe(64 + 34)
 
-  // Stands for "Se déconnecter", which does not exist yet.
-  await page.locator('main').evaluate((main) => {
-    const last = document.createElement('button')
-    last.textContent = 'Dernier élément'
-    last.style.cssText = 'display: block; margin-top: 2000px'
-    main.append(last)
+  const logOut = page.getByRole('button', { name: 'Se déconnecter' })
+  await logOut.evaluate((button) => {
+    // At once, so that the page has its final height before the scroll.
+    button.style.transition = 'none'
+    button.style.marginTop = '2000px'
   })
   await page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight)
   })
 
-  const last = await page.getByRole('button', { name: 'Dernier élément' }).boundingBox()
+  const last = await logOut.boundingBox()
   const bar = await tabBar(page).boundingBox()
   if (!last || !bar) throw new Error('The last element or the tab bar is not rendered')
   expect(bar.y + bar.height).toBe(667)

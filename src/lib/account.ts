@@ -1,10 +1,12 @@
-import { isAuthError, type SupabaseClient } from '@supabase/supabase-js'
+import { isAuthError, isAuthSessionMissingError, type SupabaseClient } from '@supabase/supabase-js'
 
 /** Why the server refused. Whatever depends on the account is `accepted` instead. */
 export type Refusal =
   | 'disposable_email'
   | 'invalid_email'
   | 'weak_password'
+  | 'same_password'
+  | 'login_refused'
   | 'invalid_link'
   | 'rate_limit'
   | 'network'
@@ -28,6 +30,11 @@ const SENDING_FAILURE = /^Error sending \w+ email/i
 
 const REFUSALS: Record<string, Refusal> = {
   weak_password: 'weak_password',
+  same_password: 'same_password',
+  // One answer for all: each of these codes tells something about the account.
+  invalid_credentials: 'login_refused',
+  email_not_confirmed: 'login_refused',
+  user_banned: 'login_refused',
   email_address_invalid: 'invalid_email',
   over_request_rate_limit: 'rate_limit',
 }
@@ -51,7 +58,7 @@ async function ask(request: () => Promise<{ error: unknown }>): Promise<unknown>
   }
 }
 
-/** Sends a confirmation email when the address allows it, and never tells whether it did. */
+/** Sends an email when the address allows it, and never tells whether it did. */
 async function askForEmail(request: () => Promise<{ error: unknown }>): Promise<Answer> {
   const error = await ask(request)
   if (!error) return { result: 'accepted' }
@@ -62,6 +69,18 @@ async function askForEmail(request: () => Promise<{ error: unknown }>): Promise<
     return { result: 'accepted' }
   }
   return readError(error)
+}
+
+async function openLink(
+  client: SupabaseClient,
+  tokenHash: string,
+  type: 'email' | 'recovery',
+): Promise<Answer> {
+  const error = await ask(() => client.auth.verifyOtp({ token_hash: tokenHash, type }))
+  if (!error) return { result: 'accepted' }
+  const answer = readError(error)
+  const isRefused = isAuthError(error) && error.status !== undefined && error.status < 500
+  return answer.result === 'unexpected' && isRefused ? { result: 'invalid_link' } : answer
 }
 
 const confirmationPage = (origin: string) => `${origin}/confirmation`
@@ -106,13 +125,51 @@ export function resendConfirmation(
  * the password of this account.
  */
 export async function confirmEmail(client: SupabaseClient, tokenHash: string): Promise<Answer> {
-  const error = await ask(() => client.auth.verifyOtp({ token_hash: tokenHash, type: 'email' }))
-  if (!error) {
-    // The address is confirmed even when this fails, and the client keeps no session.
-    await ask(() => client.auth.signOut({ scope: 'local' }))
-    return { result: 'accepted' }
-  }
-  const answer = readError(error)
-  const isRefused = isAuthError(error) && error.status !== undefined && error.status < 500
-  return answer.result === 'unexpected' && isRefused ? { result: 'invalid_link' } : answer
+  const answer = await openLink(client, tokenHash, 'email')
+  // The address is confirmed even when this fails, and the client keeps no session.
+  if (answer.result === 'accepted') await ask(() => client.auth.signOut({ scope: 'local' }))
+  return answer
+}
+
+export async function logIn(
+  client: SupabaseClient,
+  credentials: { email: string; password: string },
+): Promise<Answer> {
+  const error = await ask(() => client.auth.signInWithPassword(credentials))
+  return error ? readError(error) : { result: 'accepted' }
+}
+
+/** Signs this device out, even when the server does not answer. */
+export async function logOut(client: SupabaseClient): Promise<void> {
+  await ask(() => client.auth.signOut({ scope: 'local' }))
+}
+
+export function askForRecovery(
+  client: SupabaseClient,
+  email: string,
+  origin: string,
+): Promise<Answer> {
+  return askForEmail(() =>
+    client.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/nouveau-mot-de-passe` }),
+  )
+}
+
+/** Opens a session, which the application limits to the choice of a new password. */
+export const openRecovery = (client: SupabaseClient, tokenHash: string) =>
+  openLink(client, tokenHash, 'recovery')
+
+/** The session of the recovery is closed, or too old to change the password. */
+const isRecoveryOver = (error: unknown) =>
+  isAuthSessionMissingError(error) ||
+  (isAuthError(error) &&
+    /^(?:reauthentication_needed|session_not_found|session_expired|user_not_found|bad_jwt|refresh_token_not_found|refresh_token_already_used)$/.test(
+      error.code ?? '',
+    ))
+
+/** Also closes the other sessions: someone else may have opened them. */
+export async function changePassword(client: SupabaseClient, password: string): Promise<Answer> {
+  const error = await ask(() => client.auth.updateUser({ password }))
+  if (error) return isRecoveryOver(error) ? { result: 'invalid_link' } : readError(error)
+  await ask(() => client.auth.signOut({ scope: 'others' }))
+  return { result: 'accepted' }
 }

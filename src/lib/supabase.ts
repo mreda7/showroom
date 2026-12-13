@@ -8,8 +8,13 @@ function required(name: string, value: string | undefined): string {
 const url = required('VITE_SUPABASE_URL', import.meta.env.VITE_SUPABASE_URL)
 const key = required('VITE_SUPABASE_PUBLISHABLE_KEY', import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
 
+/** Where the browser keeps the session. The same name as the default one of the client. */
+export const SESSION_KEY = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
+
 /** Acts with the rights of the signed-in user: row level security decides what it can see. */
-export const supabase = createClient(url, key, { auth: { flowType: 'pkce' } })
+export const supabase = createClient(url, key, {
+  auth: { flowType: 'pkce', storageKey: SESSION_KEY },
+})
 
 /**
  * Only confirms an address. The server answers with a session, which must not become the one of the

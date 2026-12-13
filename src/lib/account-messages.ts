@@ -10,6 +10,9 @@ const MESSAGES: Record<Refusal, string> = {
     'Cette adresse email n’est pas acceptée. Utilisez une adresse email permanente.',
   invalid_email: INVALID_EMAIL,
   weak_password: 'Choisissez un mot de passe plus difficile à deviner.',
+  same_password: 'Choisissez un mot de passe différent de l’ancien.',
+  login_refused:
+    'Connexion refusée. Vérifiez votre email et votre mot de passe, et que votre adresse a bien été confirmée.',
   invalid_link: UNEXPECTED,
   rate_limit: 'Trop de tentatives. Patientez quelques minutes, puis réessayez.',
   network: 'Connexion impossible. Vérifiez votre réseau, puis réessayez.',

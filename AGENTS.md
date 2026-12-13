@@ -15,12 +15,12 @@ Machine settings: `agentic.config.json`.
 | Path                  | What                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------- |
 | `src/`                | The application. `@/` is an alias of this directory.                                  |
-| `src/routes.tsx`      | Every route. Pages are in `src/pages/`; `AppShell` is the layout with the tabs.       |
+| `src/routes.tsx`      | Every route: it needs a session, unless `handle: PUBLIC`. Pages are in `src/pages/`.  |
 | `src/index.css`       | Design tokens: colors, fonts, radii. The only file with raw colors in `src/`.         |
 | `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.             |
 | `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                          |
 | `src/lib/supabase.ts` | Browser Supabase client.                                                              |
-| `src/lib/account.ts`  | Sign-up, resend and confirmation. Never reveals whether an account exists.            |
+| `src/lib/account.ts`  | Every call to the auth server. Never reveals whether an account exists.               |
 | `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser. |
 | `supabase/`           | Configuration of the local stack, `migrations/` and `templates/` of the emails.       |
 | `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.         |

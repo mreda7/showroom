@@ -32,10 +32,16 @@
     "minimum_password_length": 10,
     "email": {
       "enable_confirmations": true,
+      // A session older than a day cannot change the password.
+      "secure_password_change": true,
       "template": {
         "confirmation": {
           "subject": "Confirmez votre adresse email",
           "content_path": "./supabase/templates/confirmation.html",
+        },
+        "recovery": {
+          "subject": "Choisissez un nouveau mot de passe",
+          "content_path": "./supabase/templates/recovery.html",
         },
       },
     },

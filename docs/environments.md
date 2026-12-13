@@ -24,8 +24,8 @@ Create two projects in an EU region, one for preview and one for production. The
 | Site URL      | The Vercel address of a branch that stays                | The exact production address            |
 | Redirect URLs | `https://<vercel project>-*-<vercel team>.vercel.app/**` | Exact HTTPS addresses, without wildcard |
 
-The emails lead to `/confirmation`. In production, the exact list is `https://<production
-address>/confirmation`.
+The emails lead to `/confirmation` and `/nouveau-mot-de-passe`. In production, the exact list is
+`https://<production address>/confirmation` and `https://<production address>/nouveau-mot-de-passe`.
 
 Production never lists `localhost`, nor a `vercel.app` address other than its own. An address that is
 not listed is replaced by the site URL.
@@ -40,11 +40,17 @@ not listed is replaced by the site URL.
 | Phone provider                  | Off   | Not used. Set **Confirm phone** first: it may be hidden once the provider is off |
 | Anonymous sign-ins              | Off   | Not used                                                                         |
 | Email provider, password length | 10    | The same minimum as the form                                                     |
+| Secure password change          | On    | A session older than a day cannot change the password                            |
 
-4. In **Authentication → Emails**, template **Confirm signup**: copy the subject from
-   `supabase/config.jsonc` (`auth.email.template.confirmation`) and the body from
-   `supabase/templates/confirmation.html`. Copy it again after each change of this file. **Deploy the
-   application first**: the link opens `/confirmation`.
+4. In **Authentication → Emails**, copy both templates: the subject from `supabase/config.jsonc`
+   (`auth.email.template`) and the body from the file. Copy them again after each change. **Deploy the
+   application first**: the links open its pages.
+
+   | Template           | Subject        | Body                                   | Page                    |
+   | ------------------ | -------------- | -------------------------------------- | ----------------------- |
+   | **Confirm signup** | `confirmation` | `supabase/templates/confirmation.html` | `/confirmation`         |
+   | **Reset password** | `recovery`     | `supabase/templates/recovery.html`     | `/nouveau-mot-de-passe` |
+
 5. Check it: sign up twice with the address of a member of the team that already has a confirmed
    account. Both times, the application shows "Vérifiez vos emails", and the answer of `/auth/v1/signup`
    in **Network** is a 200.
@@ -182,7 +188,7 @@ On preview, signed in to Vercel. On production, do steps 1 to 3 and 5 after each
    ```
 
 5. Ask for a password recovery email for a member of the Supabase team, in **Authentication → Users**:
-   it arrives, and its link opens this environment.
+   it arrives in French, and its link opens "Continuer" in this environment.
 6. Ask for one with a foreign address, with the publishable key. The link must lead to the site URL:
 
    ```bash
