@@ -2,7 +2,7 @@ dist/
 coverage/
 pnpm-lock.yaml
 
-# Copied from agentic-engineering-standards: kept identical to the templates.
+# Copied from agentic-engineering-standards: keep the formatting of the templates.
 .coderabbit.yaml
 .claude/settings.json
 .github/pull_request_template.md
