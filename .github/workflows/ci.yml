@@ -53,6 +53,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Linux may give these ports of the local stack to an outgoing connection, such as a download.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       # Applies every migration from zero, and fails on an invalid one.
       - run: pnpm db:start --exclude studio,postgres-meta,mailpit,imgproxy,edge-runtime,realtime,storage-api
       - run: pnpm test:integration
