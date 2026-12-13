@@ -27,3 +27,5 @@ pnpm test:e2e
 ```
 
 Commands, code rules and repository map: [AGENTS.md](AGENTS.md).
+
+Preview, production and their setup: [docs/environments.md](docs/environments.md).

@@ -1,8 +1,9 @@
 # ShowroomFlash
 
 Web application for car dealers, with a French user interface. Stack: React, Vite, TypeScript,
-Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage), local only for now. Edge
-Functions, hosted projects and Vercel environments come with later tickets.
+Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage); Vercel and Sentry. Preview and
+production are separate: [docs/environments.md](docs/environments.md). Edge Functions come with
+later tickets.
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
 (skills `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`,
@@ -11,20 +12,21 @@ Machine settings: `agentic.config.json`.
 
 ## Map
 
-| Path                  | What                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| `src/`                | The application. `@/` is an alias of this directory.                                   |
-| `src/routes.tsx`      | Every route. Pages are in `src/pages/`; `AppShell` is the layout with the tabs.        |
-| `src/index.css`       | Design tokens: colors, fonts, radii. The only file with raw colors in `src/`.          |
-| `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.              |
-| `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                           |
-| `src/lib/supabase.ts` | Browser Supabase client.                                                               |
-| `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser.  |
-| `supabase/`           | Configuration of the local stack and `migrations/`.                                    |
-| `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.          |
-| `e2e/`                | Playwright tests, on the production build.                                             |
-| `tooling/`            | Build checks: allow-list of the `VITE_*` variables.                                    |
-| `.github/workflows/`  | `ci.yml` (checks, integration, e2e, secret scan) and `agentic-pr-checks.yml` (copied). |
+| Path                  | What                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| `src/`                | The application. `@/` is an alias of this directory.                                  |
+| `src/routes.tsx`      | Every route. Pages are in `src/pages/`; `AppShell` is the layout with the tabs.       |
+| `src/index.css`       | Design tokens: colors, fonts, radii. The only file with raw colors in `src/`.         |
+| `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.             |
+| `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                          |
+| `src/lib/supabase.ts` | Browser Supabase client.                                                              |
+| `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser. |
+| `supabase/`           | Configuration of the local stack and `migrations/`.                                   |
+| `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.         |
+| `e2e/`                | Playwright tests, on the production build.                                            |
+| `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.    |
+| `vercel.json`         | Build, fallback to `index.html`, and security headers (CSP) of the deployed app.      |
+| `.github/workflows/`  | `ci.yml`, `database.yml` (hosted migrations) and `agentic-pr-checks.yml` (copied).    |
 
 ## Commands
 
@@ -53,6 +55,9 @@ Playwright version. They build the application and serve it on port 4173.
   test.
 - (blocking) No product document, price or business target in this public repository.
 - A change under `supabase/` must run `pnpm test:integration`.
+- Only `database.yml` migrates a hosted database. Vercel and the database deploy independently: a
+  migration must work with the version of the application that is already deployed.
+- A new external host goes in the CSP of `vercel.json`, or the browser blocks it.
 - TypeScript is `strict`; no `any`.
 - Code and comments are in English. User-facing text is in French.
 - Screens meet WCAG 2.2 AA.
