@@ -10,11 +10,11 @@ test('both tabs and the service worker work with the headers of production', asy
   accounts,
   page,
 }) => {
-  const headers = Object.fromEntries(
+  const headers: Record<string, string> = Object.fromEntries(
     vercel.headers.flatMap((rule) => rule.headers.map(({ key, value }) => [key, value])),
   )
   // The tests use the local stack, which the deployed policy does not know.
-  headers['Content-Security-Policy'] = headers['Content-Security-Policy']?.replace(
+  headers['Content-Security-Policy'] = String(headers['Content-Security-Policy']).replace(
     "connect-src 'self'",
     `connect-src 'self' ${new URL(stack.apiUrl).origin}`,
   )

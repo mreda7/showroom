@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -98,9 +98,11 @@ test.each(['online', 'offline'])('"Se déconnecter" signs this device out, %s', 
   expect(localStorage.getItem(SESSION_KEY)).toBeNull()
   expect(signOuts).toEqual(network === 'online' ? ['local'] : [])
 
-  await router.navigate(-1)
+  const visited: string[] = []
+  router.subscribe(({ location }) => visited.push(location.pathname))
+  await act(() => router.navigate(-1))
+  await vi.waitFor(() => expect(visited).toEqual(['/vehicules/nouveau', '/connexion']))
   expect(await findTitle('Connexion')).toBeVisible()
-  expect(router.state.location.pathname).toBe('/connexion')
 
   cleanup()
   open('/vehicules')
