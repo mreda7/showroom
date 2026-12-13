@@ -2,7 +2,10 @@
  * Public host name of each hosted Supabase project, such as `<project ref>.supabase.co`. The CSP of
  * `vercel.json` lists the same hosts. While one is empty, its deployed builds fail.
  */
-export const SUPABASE_HOSTS = { preview: '', production: '' }
+export const SUPABASE_HOSTS = {
+  preview: 'nhzwwgtfbfxnegpfdzwi.supabase.co',
+  production: 'vcehxesfjnozidjcgjfi.supabase.co',
+}
 
 /** Where Sentry receives the reports of the organizations stored in the EU. */
 export const SENTRY_INGEST = 'https://*.ingest.de.sentry.io'
