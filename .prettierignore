@@ -1,5 +1,7 @@
 dist/
 coverage/
+playwright-report/
+test-results/
 pnpm-lock.yaml
 
 # Copied from agentic-engineering-standards: keep the formatting of the templates.

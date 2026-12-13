@@ -19,4 +19,11 @@ pnpm test:integration
 pnpm db:stop
 ```
 
+The end-to-end tests run on the production build, in the Chromium of Playwright:
+
+```bash
+pnpm exec playwright install --only-shell chromium
+pnpm test:e2e
+```
+
 Commands, code rules and repository map: [AGENTS.md](AGENTS.md).
