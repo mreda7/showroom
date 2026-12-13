@@ -1,13 +1,17 @@
-import { Outlet, type RouteObject } from 'react-router'
+import type { RouteObject } from 'react-router'
 
 import { AppShell } from '@/components/app-shell'
 import { GuestOnly } from '@/components/guest-only'
 import { PublicLayout } from '@/components/public-layout'
+import { SessionGate } from '@/components/session-gate'
 import { SessionProvider } from '@/components/session-provider'
+import { PUBLIC } from '@/lib/session'
 import { ConfirmationPage } from '@/pages/confirmation'
 import { ErrorPage } from '@/pages/error'
+import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
+import { NewPasswordPage } from '@/pages/new-password'
 import { NewVehiclePage } from '@/pages/new-vehicle'
 import { NotFoundPage } from '@/pages/not-found'
 import { SignUpPage } from '@/pages/sign-up'
@@ -20,25 +24,44 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     element: (
       <SessionProvider>
-        <Outlet />
+        <SessionGate />
       </SessionProvider>
     ),
     children: [
       {
         element: <PublicLayout />,
         children: [
-          { path: '/', element: <HomePage /> },
+          { path: '/', handle: PUBLIC, element: <HomePage /> },
           {
             path: '/inscription',
+            handle: PUBLIC,
             element: (
               <GuestOnly>
                 <SignUpPage />
               </GuestOnly>
             ),
           },
-          { path: '/verifier-email', element: <VerifyEmailPage /> },
-          { path: '/confirmation', element: <ConfirmationPage /> },
-          { path: '/connexion', element: <LoginPage /> },
+          { path: '/verifier-email', handle: PUBLIC, element: <VerifyEmailPage /> },
+          { path: '/confirmation', handle: PUBLIC, element: <ConfirmationPage /> },
+          {
+            path: '/connexion',
+            handle: PUBLIC,
+            element: (
+              <GuestOnly>
+                <LoginPage />
+              </GuestOnly>
+            ),
+          },
+          {
+            path: '/mot-de-passe-oublie',
+            handle: PUBLIC,
+            element: (
+              <GuestOnly>
+                <ForgotPasswordPage />
+              </GuestOnly>
+            ),
+          },
+          { path: '/nouveau-mot-de-passe', handle: PUBLIC, element: <NewPasswordPage /> },
         ],
       },
       {
@@ -49,7 +72,7 @@ export const routes: RouteObject[] = [
           { path: '/vehicules', element: <VehiclesPage /> },
         ],
       },
-      { path: '*', element: <NotFoundPage /> },
+      { path: '*', handle: PUBLIC, element: <NotFoundPage /> },
     ],
   },
 ]
