@@ -82,3 +82,40 @@ test('.env.example lists exactly the allowed client variables, without a value',
     ALLOWED_CLIENT_VARIABLES.map((name) => `${name}=`),
   )
 })
+
+test('allows exactly the four public client variables', () => {
+  expect(ALLOWED_CLIENT_VARIABLES).toEqual([
+    'VITE_SUPABASE_URL',
+    'VITE_SUPABASE_PUBLISHABLE_KEY',
+    'VITE_SENTRY_DSN',
+    'VITE_APP_ENV',
+  ])
+})
+
+test('accepts the error reporting address and the environment name', () => {
+  expect(
+    findClientEnvProblems({
+      VITE_SENTRY_DSN: 'https://publickey@sentry.example.test/1',
+      VITE_APP_ENV: 'preview',
+    }),
+  ).toEqual([])
+})
+
+test.each(['VITE_SENTRY_DSN', 'VITE_APP_ENV'])('rejects a secret key in %s', (name) => {
+  for (const value of [secretKey, legacyKey('service_role')]) {
+    const problems = findClientEnvProblems({ [name]: value })
+
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain(name)
+    expect(problems[0]).not.toContain(value)
+  }
+})
+
+test.each(['VITE_SENTRY_AUTH_TOKEN', 'VITE_APP_ENV_SECRET'])(
+  'still refuses %s, which only looks like an allowed name',
+  (name) => {
+    expect(findClientEnvProblems({ [name]: 'private-value' })).toEqual([
+      `${name} is not in the allow-list of tooling/client-env.ts`,
+    ])
+  },
+)

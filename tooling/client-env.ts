@@ -1,7 +1,12 @@
 import type { Plugin } from 'vite'
 
 /** Variables that may reach the browser. Everything in them is public. */
-export const ALLOWED_CLIENT_VARIABLES = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
+export const ALLOWED_CLIENT_VARIABLES = [
+  'VITE_SUPABASE_URL',
+  'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_SENTRY_DSN',
+  'VITE_APP_ENV',
+]
 
 /** Constants that Vite adds to `import.meta.env` by itself. */
 const VITE_CONSTANTS = ['BASE_URL', 'MODE', 'DEV', 'PROD']
