@@ -1,0 +1,62 @@
+# Agentic pull request checks, from agentic-engineering-standards
+# (templates/github/workflows/agentic-pr-checks.yml, standards/guardrails.md).
+# - An agent pull request (label agent:*) must have an "## Assumptions" section.
+# - A migration that matches a destructive pattern (agentic.config.json migrations) needs the
+#   label "approved:destructive-migration", added by a human.
+name: Agentic PR checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  assumptions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Agent pull requests list their assumptions
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if ! jq -e 'any(.[]; startswith("agent:"))' <<<"$LABELS" >/dev/null; then
+            echo "Not an agent pull request: nothing to check."; exit 0
+          fi
+          if ! grep -q '^## Assumptions' <<<"$BODY"; then
+            echo "::error::Agent pull request without an '## Assumptions' section (standards/autonomy.md)."
+            exit 1
+          fi
+
+  destructive-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Destructive migrations need a human approval label
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [ -f agentic.config.json ] || { echo "No agentic.config.json: skipped."; exit 0; }
+          mapfile -t globs < <(jq -r '.migrations.paths[]?' agentic.config.json)
+          mapfile -t patterns < <(jq -r '.migrations.destructivePatterns[]?' agentic.config.json)
+          [ ${#globs[@]} -gt 0 ] && [ ${#patterns[@]} -gt 0 ] || { echo "No migration settings: skipped."; exit 0; }
+          pathspecs=(); for g in "${globs[@]}"; do pathspecs+=(":(glob)$g"); done
+          added=$(git diff "$BASE" "$HEAD" --unified=0 -- "${pathspecs[@]}" | grep -E '^\+[^+]' || true)
+          hits=""
+          for p in "${patterns[@]}"; do
+            m=$(grep -iP -- "$p" <<<"$added" || true)
+            [ -n "$m" ] && hits+="$m"$'\n'
+          done
+          if [ -z "$hits" ]; then echo "No destructive migration."; exit 0; fi
+          echo "Destructive statements found:"; echo "$hits"
+          if jq -e 'index("approved:destructive-migration")' <<<"$LABELS" >/dev/null; then
+            echo "Approved by label."; exit 0
+          fi
+          echo "::error::Destructive migration without the 'approved:destructive-migration' label (a human adds it)."
+          exit 1

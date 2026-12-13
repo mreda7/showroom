@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit configuration from agentic-engineering-standards (templates/coderabbit.yaml).
+# CodeRabbit reviews only pull requests to the default branch: no base_branches below, so
+# ticket pull requests into story branches are reviewed by /review and CI only
+# (standards/delivery.md, Review and merge flow).
+# Project rules: AGENTS.md files, read natively as code guidelines. path_instructions only list
+# what blocks a merge and must never contradict those files.
+language: en-US
+tone_instructions: >-
+  Be direct and factual. Flag first anything that could leak personal data or secrets,
+  break isolation between tenants, or lose data.
+
+reviews:
+  # chill: Critical, Major and Minor findings, no trivial ones. /coderabbit stops when no
+  # Critical or Major thread is open on the reviewed head.
+  profile: chill
+  # Request changes on blocking findings; approve once they are resolved, the latest commit is
+  # reviewed and pre-merge checks pass.
+  auto_approvals:
+    enabled: true
+  high_level_summary: true
+  # Summary in the walkthrough comment, never in the description (it becomes the squash commit).
+  high_level_summary_in_walkthrough: true
+  # "CodeRabbit" check on each reviewed commit: /coderabbit waits on it.
+  commit_status: true
+  fail_commit_status: true
+  auto_review:
+    enabled: true
+    drafts: false
+    # Never pause: the /coderabbit loop is bounded (5 rounds) and a paused review stalls it.
+    auto_pause_after_reviewed_commits: 0
+  path_filters:
+    - '!**/*.lock'
+    - '!**/pnpm-lock.yaml'
+    - '!**/package-lock.json'
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: >-
+        Conventional Commits with the tracker identifier at the end,
+        e.g. "feat(invoices): add invoice list (ABC-42)".
+    description:
+      mode: warning
+  path_instructions:
+    - path: '**/*'
+      instructions: |
+        Global rules (blocking):
+        - No secret (API key, password, credentialed URL) in code, tests, fixtures or workflows.
+        - No personal data in logs, error messages returned to clients, or error reporting.
+        - Pull requests stay around 400 changed lines of code, excluding tests, lockfiles and
+          generated files, unless the description justifies the size.
+        - Agent pull requests list their decisions in an "Assumptions" section; check each one
+          is consistent with the AGENTS.md rules and the existing code.
+
+knowledge_base:
+  code_guidelines:
+    # Project checklists (agentic.config.json reviewChecklists), added to AGENTS.md.
+    filePatterns:
+      - files: 'docs/agents/review-*.md'
+        applyTo: '**/*'
+
+chat:
+  auto_reply: true

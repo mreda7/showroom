@@ -1,0 +1,30 @@
+{
+  "extraKnownMarketplaces": {
+    "agentic-engineering-standards": {
+      "source": {
+        "source": "github",
+        "repo": "mreda7/agentic-engineering-standards",
+        "ref": "v0.2.0"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "agentic@agentic-engineering-standards": true
+  },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.local)",
+      "Read(.env.*.local)",
+      "Read(.env.production)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git push origin main *)",
+      "Bash(git push origin HEAD:main *)",
+      "Bash(gh pr review * --approve *)"
+    ]
+  }
+}
