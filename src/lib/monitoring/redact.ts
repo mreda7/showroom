@@ -77,7 +77,18 @@ export function redactText(text: string): string {
  * Fixed words of the addresses of the application. Any other segment may name someone, such as
  * `jean-dupont`, so it is replaced. A new route adds its fixed words here.
  */
-const APP_WORDS = new Set(['assets', 'garage', 'garages', 'nouveau', 'photos', 'vehicules'])
+const APP_WORDS = new Set([
+  'assets',
+  'confirmation',
+  'connexion',
+  'garage',
+  'garages',
+  'inscription',
+  'nouveau',
+  'photos',
+  'vehicules',
+  'verifier-email',
+])
 /** Supabase services, whose addresses start with `/<service>/v1/`. */
 const API = /^(?:auth|functions|rest|storage)$/
 /** The name of a table, a function, a bucket or an operation: the code chooses it, not the user. */

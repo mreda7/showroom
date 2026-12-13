@@ -18,6 +18,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { reportError, startMonitoring, traceRoutes } from '@/lib/monitoring'
 import { filteredTransport } from '@/lib/monitoring/envelope'
 import { routes } from '@/routes'
+import { openSession } from '@/test/auth-server'
 import {
   DSN,
   errors,
@@ -196,6 +197,8 @@ test('sends one trace per page load and per route change, named after the route'
 })
 
 test('a page load that redirects sends one trace, named after the final route', async () => {
+  // A signed-in user on the home page goes to the application.
+  openSession()
   startWithFakeTransport()
   const router = createMemoryRouter(routes)
   traceRoutes(router)

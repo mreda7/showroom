@@ -21,7 +21,6 @@ function expectOnlyActiveTab(name: string) {
 }
 
 test.each([
-  ['/', 'Nouveau véhicule', 'Nouveau véhicule'],
   ['/vehicules/nouveau', 'Nouveau véhicule', 'Nouveau véhicule'],
   ['/vehicules', 'Mes véhicules', 'Mes véhicules & profil'],
 ])('%s opens the page "%s"', (address, title, activeTab) => {

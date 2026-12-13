@@ -20,7 +20,8 @@
   --primary-foreground: #0e0f11;
   --badge: #acca29;
   --border: #31353a;
-  --input: #35363a;
+  /* Lighter than the border: the outline of a field needs 3:1 on the background. */
+  --input: #666970;
   --ring: var(--foreground);
 
   /* Names that Shadcn components expect. */
@@ -42,6 +43,7 @@
   /* Fields use `rounded-md`; cards and buttons use `rounded-xl`, as in Shadcn. */
   --radius-md: 1rem;
   --radius-xl: 1.5rem;
+  --animate-appear-late: appear 0s 1s both;
   --shadow-glow: 0 0 2rem color-mix(in srgb, var(--primary) 35%, transparent);
 
   --color-background: var(--background);
@@ -63,6 +65,12 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
 }
 
 @layer base {
