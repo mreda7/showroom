@@ -80,9 +80,12 @@ Create the environments `preview` and `production`, each with its own secrets:
 repository can use the secrets of `preview`, before any review: a token with the full access of an
 account would open production too. In Supabase, **Account → Access Tokens**:
 
-1. Create one token for each project. Limit it to that project, with **Project settings**, **API keys**
-   and **API key secrets** in read only ([source](https://supabase.com/docs/guides/platform/access-tokens),
-   checked 2026-12-13). The migrations themselves use the database password.
+1. Create one token for each project. Limit it to that project, with **Project settings**,
+   **Connection pooling**, **API keys** and **API key secrets** in read only
+   ([source](https://supabase.com/docs/guides/platform/personal-access-tokens), checked 2026-12-13).
+   Without **Connection pooling**, `supabase link` succeeds, then the migrations stop on "IPv6 is not
+   supported": GitHub only reaches the database through the pooler. The access of a token cannot be
+   changed later: create a new one. The migrations themselves use the database password.
 2. Never use a token with the **Legacy** badge, nor the one of `supabase login`: they have full access.
 3. Check the preview token: this command, with the token typed at the prompt, lists only the preview
    project.
