@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confirmez votre adresse email</title>
+  </head>
+  <body style="margin: 0; padding: 24px; font-family: Arial, sans-serif; line-height: 1.5">
+    <h1 style="font-size: 22px">Confirmez votre adresse email</h1>
+    <p>ShowroomFlash vous envoie cet email, car un compte vient d’être créé avec cette adresse.</p>
+    <p>
+      Ouvrez ce lien, puis touchez « Confirmer mon adresse » pour activer le compte. Le lien ne sert
+      qu’une fois.
+    </p>
+    <p>
+      <a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&amp;type=email">Activer mon compte</a>
+    </p>
+    <p>Vous n’avez rien demandé ? Ignorez cet email.</p>
+  </body>
+</html>
