@@ -4,9 +4,12 @@ const URLS = /\b(?:https?|wss?|blob|data|file):[^\s"'<>`)\]}]+/gi
 /** A value in a query or a fragment, and in any text the parameters that carry a secret. */
 const PARAMETERS =
   /([?#&][\w.[\]-]+|\b(?:code|\w*token(?:_hash)?|api_?key|password|secret))=[^\s&#"'<>),;]+/gi
-/** A secret in an object, a header or a sentence. Its value goes up to the closing quote, if any. */
+/**
+ * A secret in an object, a header or a sentence. Between quotes, its value ends at the closing one.
+ * Otherwise nothing says where it ends, so the rest of the text goes too.
+ */
 const SECRETS =
-  /\b((?:authorization|\w*token(?:_hash)?|\w*api_?key|\w*password|\w*secret)["'\\]*\s*[:=]\s*)(?:\\*"(?:\\.|[^"\\])*"?|\\*'(?:\\.|[^'\\])*'?|(?:(?:Bearer|Basic)\s+)?[^\s&"'<>),;}]+)/gi
+  /\b((?:authorization|\w*tokens?(?:_hash)?|\w*api[_-]?keys?|\w*passwords?|\w*secrets?)["'\\]*\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\[filtered\]|[\s\S]+)/gi
 const JWTS = /\beyJ[\w-]+(?:\.[\w-]*)*/g
 const UUIDS = /\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi
 /** Bounded on purpose: a long text without any `@` must stay fast to read. */
@@ -40,7 +43,7 @@ function decode(text: string): string {
 const redactLinksAndAccounts = (text: string) =>
   text
     .replace(URLS, redactUrl)
-    // First: it reads a whole value, where the next one stops at a space or a quote.
+    // First: it removes a whole value, where the next one stops at a space or a quote.
     .replace(SECRETS, '$1[filtered]')
     .replace(PARAMETERS, '$1=[filtered]')
     .replace(JWTS, '[token]')

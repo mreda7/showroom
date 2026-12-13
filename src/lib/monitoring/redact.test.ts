@@ -11,17 +11,13 @@ test.each([
   ['an email with accents', 'user hélène@exemple.test not found', 'user [email] not found'],
   ['a token', `bearer ${JWT} refused`, 'bearer [token] refused'],
   ['an identifier', `row ${UUID} refused`, 'row :id refused'],
-  [
-    'a token in a parameter',
-    'link #access_token=abc refused',
-    'link #access_token=[filtered] refused',
-  ],
+  ['a token in a parameter', 'link #access_token=abc refused', 'link #access_token=[filtered]'],
   [
     'a code in a parameter',
     'link ?code=abc&next=1 refused',
     'link ?code=[filtered]&next=[filtered] refused',
   ],
-  ['a token hash', 'link ?token_hash=abc refused', 'link ?token_hash=[filtered] refused'],
+  ['a token hash', 'link ?token_hash=abc refused', 'link ?token_hash=[filtered]'],
   [
     'a web address',
     `GET https://jean:pass@api.example.test/rest/v1/vehicles/42?email=eq.${EMAIL}#top failed`,
@@ -104,7 +100,7 @@ test.each([
   ['a phone number', 'GET /vehicles/06%2039%2098%2012%2034 failed', 'GET /vehicles/[phone] failed'],
   ['a plate', 'GET /vehicles/AB%20123%20CD failed', 'GET /vehicles/[plate] failed'],
   ['an old plate', 'GET /vehicles/1234%20AB%2075 failed', 'GET /vehicles/[plate] failed'],
-  ['a token', 'link access_token%3Dabc refused', 'link access_token=[filtered] refused'],
+  ['a token', 'link access_token%3Dabc refused', 'link access_token=[filtered]'],
   [
     'an address',
     'to https%3A%2F%2Fapp.example.test%2Fgarages%2F42%3Fa%3D1 refused',
@@ -189,4 +185,24 @@ test.each([
   'client_secret: opaque-value',
 ])('redactText removes the whole secret of %s, whatever the separator', (text) => {
   expect(redactText(text)).not.toContain('opaque-value')
+})
+
+test.each([
+  'InvalidPassword: password: opaque-value',
+  'client_secret: password="first opaque-value"',
+  'InvalidToken: refresh_token: opaque-value',
+  "token: {access_token: 'opaque-value'}",
+  '{"tokens":["first","opaque-value"]}',
+  'password: first second opaque-value',
+  'password: "first opaque-value',
+  'Authorization: Digest opaque-value',
+  'x-api-key: opaque-value',
+])('redactText removes everything that may belong to the secret of %s', (text) => {
+  expect(redactText(text)).not.toContain('opaque-value')
+})
+
+test('redactText keeps what follows a quoted secret when it reads the text again', () => {
+  expect(redactText('{"refresh_token":"opaque-value","path":"a%20b"}')).toBe(
+    '{"refresh_token":[filtered],"path":"a b"}',
+  )
 })
