@@ -10,6 +10,10 @@ import { clientEnvCheck } from './tooling/client-env.ts'
 const BACKGROUND = '#0e0f11'
 
 export default defineConfig({
+  define: {
+    // Set by Vercel. The repository is public, and so is the identifier of a commit.
+    __APP_RELEASE__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA ?? ''),
+  },
   plugins: [
     react(),
     tailwindcss(),
