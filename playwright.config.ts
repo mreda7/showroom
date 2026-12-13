@@ -19,6 +19,8 @@ export default defineConfig({
   },
   webServer: {
     command: 'pnpm build && pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    // A real address in the shell or in a local file must not receive reports from the tests.
+    env: { VITE_SENTRY_DSN: '' },
     url: URL,
   },
 })

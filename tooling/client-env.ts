@@ -11,6 +11,8 @@ export const ALLOWED_CLIENT_VARIABLES = [
 /** Constants that Vite adds to `import.meta.env` by itself. */
 const VITE_CONSTANTS = ['BASE_URL', 'MODE', 'DEV', 'PROD']
 
+const ENVIRONMENTS = ['local', 'preview', 'production']
+
 /** Legacy Supabase keys are JSON Web Tokens whose payload holds the role. Only `anon` is public. */
 function holdsPrivilegedToken(value: string): boolean {
   const tokens = value.matchAll(/[\w-]+\.([\w-]+)\.[\w-]+/g)
@@ -37,6 +39,13 @@ export function findClientEnvProblems(env: Record<string, unknown>): string[] {
       (value.includes('sb_secret_') || holdsPrivilegedToken(value))
     ) {
       return [`${name} holds a secret key`]
+    }
+    // The old form of a DSN, `https://public:secret@host/1`.
+    if (name === 'VITE_SENTRY_DSN' && typeof value === 'string' && URL.parse(value)?.password) {
+      return [`${name} holds a password`]
+    }
+    if (name === 'VITE_APP_ENV' && value && !ENVIRONMENTS.includes(String(value))) {
+      return [`${name} is not local, preview or production`]
     }
     return []
   })
