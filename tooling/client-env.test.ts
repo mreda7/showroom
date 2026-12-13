@@ -119,3 +119,21 @@ test.each(['VITE_SENTRY_AUTH_TOKEN', 'VITE_APP_ENV_SECRET'])(
     ])
   },
 )
+
+test('refuses a DSN that holds a password, without its value', () => {
+  const problems = findClientEnvProblems({
+    VITE_SENTRY_DSN: 'https://publickey:private-value@sentry.example.test/1',
+  })
+
+  expect(problems).toEqual(['VITE_SENTRY_DSN holds a password'])
+})
+
+test.each(['local', 'preview', 'production', ''])('accepts the environment "%s"', (value) => {
+  expect(findClientEnvProblems({ VITE_APP_ENV: value })).toEqual([])
+})
+
+test('refuses an unknown environment, without its value', () => {
+  expect(findClientEnvProblems({ VITE_APP_ENV: 'private-value' })).toEqual([
+    'VITE_APP_ENV is not local, preview or production',
+  ])
+})
