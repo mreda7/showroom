@@ -98,6 +98,28 @@ account would open production too. In Supabase, **Account → Access Tokens**:
 
 The two database passwords are different too.
 
+### 6. Disposable email domains
+
+The database refuses a sign-up from a disposable domain, through an auth hook. A migration creates the
+function, but only a human can select it. **Wait until the migrations reached the project**: with a
+hook whose function is missing, every sign-up fails.
+
+1. In **Authentication → Hooks**, add a **Before User Created** hook of type **Postgres**, with the
+   schema `public` and the function `refuse_disposable_email`. Enable it.
+2. Check it with the publishable key. The answer is an error 400 with `disposable_email_domain`, and
+   **Authentication → Users** shows no new user:
+
+   ```bash
+   curl -X POST "https://<host>/auth/v1/signup" \
+     -H "apikey: <publishable key>" -H "Content-Type: application/json" \
+     -d '{"email":"check@mailinator.com","password":"<any long password>"}'
+   ```
+
+The hook does not run for a user created by an administrator, in the dashboard or with a secret key.
+
+A trigger, active without any setting, refuses a change of address to these domains. The auth server
+sends its email before the trigger runs: the new address may receive a link, which does not work.
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
@@ -109,6 +131,14 @@ The two database passwords are different too.
   run stops and changes nothing: merge the first one, update the branch of the second, run it again.
 - A pull request that is closed without a merge leaves its migrations in the preview database. Remove
   them there by hand before the next run: `supabase migration repair`, after undoing the changes.
+
+### Update the list of disposable domains
+
+Add a migration; never edit the previous one. Take `disposable_email_blocklist.conf` at a commit of
+[its repository](https://github.com/disposable-email-domains/disposable-email-domains), check that the
+license is still CC0, and copy the form of `*_disposable_email_domains.sql`: the same header, with the
+new commit and date, then the same `insert` with the whole file. Known domains are skipped. A domain
+that left the source needs its own `delete`, which a human approves on the pull request.
 
 ## Checks after a deployment
 
