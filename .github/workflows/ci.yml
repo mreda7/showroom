@@ -56,7 +56,8 @@ jobs:
       # Linux may give these ports of the local stack to an outgoing connection, such as a download.
       - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       # Applies every migration from zero, and fails on an invalid one.
-      - run: pnpm db:start --exclude studio,postgres-meta,mailpit,imgproxy,edge-runtime,realtime,storage-api
+      # Its output holds the keys of the stack, and this log is public: only errors are shown.
+      - run: pnpm db:start --exclude studio,postgres-meta,mailpit,imgproxy,edge-runtime,realtime,storage-api > /dev/null
       - run: pnpm test:integration
 
   e2e:
@@ -73,6 +74,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps --only-shell chromium
+      # Same stack as the integration job, plus the mailbox: the tests read the emails.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - run: pnpm db:start --exclude studio,postgres-meta,imgproxy,edge-runtime,realtime,storage-api > /dev/null
       - run: pnpm test:e2e
       # Anyone can download it: the tests only use fictitious data.
       - if: failure()

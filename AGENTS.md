@@ -23,7 +23,7 @@ Machine settings: `agentic.config.json`.
 | `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser. |
 | `supabase/`           | Configuration of the local stack and `migrations/`.                                   |
 | `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.         |
-| `e2e/`                | Playwright tests, on the production build.                                            |
+| `e2e/`                | Playwright tests, on the production build. `acceptance/` is locked.                   |
 | `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.    |
 | `vercel.json`         | Build, fallback to `index.html`, and security headers (CSP) of the deployed app.      |
 | `.github/workflows/`  | `ci.yml`, `database.yml` (hosted migrations) and `agentic-pr-checks.yml` (copied).    |
@@ -42,9 +42,10 @@ format-check: pnpm format:check
 
 Also: `pnpm dev` (local server), `pnpm build` (writes `dist/`), `pnpm format` (fixes the format).
 `pnpm db:start`, `pnpm db:stop` and `pnpm db:reset` (applies every migration from zero) drive the
-local Supabase stack. They need Docker, and so do the integration tests; `pnpm test` does not.
-The end-to-end tests need a browser: `pnpm exec playwright install --only-shell chromium`, once per
-Playwright version. They build the application and serve it on port 4173.
+local Supabase stack. They need Docker. The integration and end-to-end tests need this stack, so
+`pnpm db:start` first; `pnpm test` does not.
+The end-to-end tests also need a browser: `pnpm exec playwright install --only-shell chromium`, once
+per Playwright version. They build the application for the local stack and serve it on port 4173.
 
 ## Rules
 
@@ -72,7 +73,7 @@ Playwright version. They build the application and serve it on port 4173.
 
 ## Locked tests
 
-- `e2e/acceptance/**` (none yet)
+- `e2e/acceptance/**`
 
 ## Extra blocking cases
 
