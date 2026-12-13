@@ -1,8 +1,9 @@
+import { Link } from 'react-router'
+
 import { PublicPage } from '@/components/public-page'
 import { RequestButton } from '@/components/request-button'
 import { TextLink } from '@/components/text-link'
 import { Button } from '@/components/ui/button'
-import { Link } from 'react-router'
 
 interface EmailLinkPageProps {
   title: string
