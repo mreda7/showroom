@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { EmailField } from '@/components/field'
 import { PublicPage } from '@/components/public-page'
 import { RequestButton } from '@/components/request-button'
+import { TextLink } from '@/components/text-link'
 import { resendConfirmation } from '@/lib/account'
 import { checkEmail } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
@@ -27,10 +28,11 @@ export function VerifyEmailPage() {
   const form = useInvalidFocus(notice)
   const [pending, setPending] = useState(false)
   const secondsLeft = useSecondsLeft(requestedAt, RESEND_DELAY)
+  const isWaiting = secondsLeft > 0
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending || secondsLeft > 0) return
+    if (pending || isWaiting) return
     const typed = new FormData(event.currentTarget).get('email')
     const email = address ?? String(typed ?? '').trim()
     const emailError = checkEmail(email)
@@ -91,14 +93,17 @@ export function VerifyEmailPage() {
           </p>
         )}
         <RequestButton
-          variant={address ? 'outline' : 'default'}
+          variant={address || isWaiting ? 'outline' : 'default'}
+          // The time left must stay readable.
+          className="disabled:text-muted-foreground disabled:opacity-100"
           pending={pending}
           pendingText="Envoi en cours…"
-          disabled={secondsLeft > 0}
+          disabled={isWaiting}
         >
-          Renvoyer l’email{secondsLeft > 0 && ` (${secondsLeft} s)`}
+          Renvoyer l’email{isWaiting && ` (${secondsLeft} s)`}
         </RequestButton>
       </form>
+      {address && <TextLink to="/inscription">Utiliser une autre adresse</TextLink>}
     </PublicPage>
   )
 }

@@ -137,3 +137,10 @@ test.each([
   expect(screen.queryByText(SENT)).not.toBeInTheDocument()
   expect(resend()).toBeDisabled()
 })
+
+test('a mistyped address can be corrected with another sign-up', async () => {
+  await arriveFromSignUp()
+
+  fireEvent.click(screen.getByRole('link', { name: 'Utiliser une autre adresse' }))
+  expect(await findTitle('Créer mon garage')).toBeVisible()
+})
