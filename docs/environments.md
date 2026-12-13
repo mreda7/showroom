@@ -105,6 +105,8 @@ The two database passwords are different too.
 
 - **Never edit or delete a migration that reached a hosted project.** Add a new one. Otherwise the
   next run stops, because the history of the database and the files differ.
+- All pull requests share one preview database. While two of them add different migrations, the second
+  run stops and changes nothing: merge the first one, update the branch of the second, run it again.
 - A pull request that is closed without a merge leaves its migrations in the preview database. Remove
   them there by hand before the next run: `supabase migration repair`, after undoing the changes.
 

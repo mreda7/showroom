@@ -47,10 +47,16 @@ jobs:
           mapfile -t patterns < <(jq -r '.migrations.destructivePatterns[]?' agentic.config.json)
           [ ${#globs[@]} -gt 0 ] && [ ${#patterns[@]} -gt 0 ] || { echo "No migration settings: skipped."; exit 0; }
           pathspecs=(); for g in "${globs[@]}"; do pathspecs+=(":(glob)$g"); done
-          added=$(git diff "$BASE" "$HEAD" --unified=0 -- "${pathspecs[@]}" | grep -E '^\+[^+]' || true)
+          set -o pipefail
+          # The added lines without their "+", as one text: a statement may span several lines.
+          added=$(git diff "$BASE" "$HEAD" --unified=0 -- "${pathspecs[@]}" | sed -n '/^+++ /d; s/^+//p')
+          found=$(mktemp)
           hits=""
           for p in "${patterns[@]}"; do
-            m=$(grep -iP -- "$p" <<<"$added" || true)
+            # grep exits 1 without a match. Any other failure must not pass for "nothing found".
+            status=0; grep -ziPo -- ".*(?:$p).*" <<<"$added" >"$found" || status=$?
+            [ "$status" -le 1 ] || { echo "::error::Cannot search for $p."; exit 1; }
+            m=$(tr '\0' '\n' <"$found")
             [ -n "$m" ] && hits+="$m"$'\n'
           done
           if [ -z "$hits" ]; then echo "No destructive migration."; exit 0; fi

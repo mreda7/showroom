@@ -29,9 +29,11 @@ export async function createTestActors(): Promise<TestActors> {
   const createdIds: string[] = []
 
   const cleanup = async () => {
-    for (const id of createdIds.splice(0)) {
+    for (const id of [...createdIds]) {
       const { error } = await admin.auth.admin.deleteUser(id)
       if (error) throw error
+      // Only now: a user that could not be deleted stays in the list for another try.
+      createdIds.splice(createdIds.indexOf(id), 1)
     }
   }
 

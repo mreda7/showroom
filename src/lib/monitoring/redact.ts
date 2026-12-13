@@ -73,15 +73,30 @@ export function redactText(text: string): string {
     )
 }
 
-/** A word of a route or of an API, such as `vehicules` or `v1`. Anything else may name someone. */
-const WORD = /^(?:[a-z][a-z_-]{0,39}|v\d)$/
+/**
+ * Fixed words of the addresses of the application. Any other segment may name someone, such as
+ * `jean-dupont`, so it is replaced. A new route adds its fixed words here.
+ */
+const APP_WORDS = new Set(['assets', 'garage', 'garages', 'nouveau', 'photos', 'vehicules'])
+/** Supabase services, whose addresses start with `/<service>/v1/`. */
+const API = /^(?:auth|functions|rest|storage)$/
+/** The name of a table, a function, a bucket or an operation: the code chooses it, not the user. */
+const API_WORD = /^[a-z][a-z_-]{0,39}$/
 const SCRIPT_FILE = /^[\w.-]{1,100}\.(?:m?js|[jt]sx?)$/
 /** In a Storage address, these words come before the name of the bucket. */
 const STORAGE_WORD =
   /^(?:object|render|image|upload|resumable|sign|public|authenticated|info|list|list-v2|bucket|s3)$/
 
 function redactSegments(segments: string[]): string[] {
-  return segments.map((segment) => (segment === '' || WORD.test(segment) ? segment : ':id'))
+  const [, service = '', version, first] = segments
+  const isApi = API.test(service) && version === 'v1'
+  // A row or a user comes right after the first name. Only Storage has several, up to the bucket.
+  const lastName = service === 'storage' ? Infinity : first === 'rpc' ? 4 : 3
+  return segments.map((segment, index) => {
+    if (segment === '' || APP_WORDS.has(segment)) return segment
+    if (isApi && (index < 3 || (index <= lastName && API_WORD.test(segment)))) return segment
+    return ':id'
+  })
 }
 
 /** Keeps the path of an address, with `:id` in place of every identifier. */

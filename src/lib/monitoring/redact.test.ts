@@ -1,6 +1,8 @@
+import type { RouteObject } from 'react-router'
 import { expect, test } from 'vitest'
 
 import { redactPath, redactText, redactUrl } from '@/lib/monitoring/redact'
+import { routes } from '@/routes'
 import { EMAIL, FORBIDDEN, JWT, PERSONAL_TEXT } from '@/test/personal-data'
 
 const UUID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
@@ -205,4 +207,26 @@ test('redactText keeps what follows a quoted secret when it reads the text again
   expect(redactText('{"refresh_token":"opaque-value","path":"a%20b"}')).toBe(
     '{"refresh_token":[filtered],"path":"a b"}',
   )
+})
+
+test.each([
+  ['/inconnu/jean-dupont', '/:id/:id'],
+  ['/vehicules/jean-dupont', '/vehicules/:id'],
+  ['/rest/v1/garages/jean-dupont', '/rest/v1/garages/:id'],
+  ['/rest/v1/rpc/create_garage', '/rest/v1/rpc/create_garage'],
+  ['/auth/v1/token', '/auth/v1/token'],
+  ['/functions/v1/send-email/jean-dupont', '/functions/v1/send-email/:id'],
+  ['/rest/jean-dupont', '/:id/:id'],
+])('redactPath keeps only the known words of %s', (path, expected) => {
+  expect(redactPath(path)).toBe(expected)
+})
+
+test('redactPath keeps every fixed address of the application', () => {
+  const addresses = (list: RouteObject[]): string[] =>
+    list.flatMap(({ path, children }) => [...(path ? [path] : []), ...addresses(children ?? [])])
+  // A parameter or a wildcard is never a fixed word.
+  const fixed = addresses(routes).map((path) => path.replace(/\/?[:*].*$/, ''))
+
+  expect(fixed).toContain('/vehicules/nouveau')
+  for (const path of fixed) expect(redactPath(path)).toBe(path)
 })
