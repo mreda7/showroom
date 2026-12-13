@@ -1,0 +1,27 @@
+# Local configuration with secrets
+.mcp.json
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+dev-dist/
+coverage/
+
+# Tests
+playwright-report/
+test-results/
+
+# Local services
+.vercel/
+supabase/.branches/
+supabase/.temp/
+
+# System and logs
+.DS_Store
+*.log
+
+# Product documents, kept out of this public repository
+docs/prd*.md
