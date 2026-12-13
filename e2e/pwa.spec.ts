@@ -132,10 +132,10 @@ test('a new deployment is used at the latest on the second load', async ({ page 
 
     await page.reload()
     // The old page may still show on this load, while the new worker takes over.
-    await page.waitForFunction(async () => {
-      const cached = await caches.match('/index.html', { ignoreSearch: true })
-      return (await cached?.text())?.includes('data-version="2"')
-    })
+    // Until it is active, the cache holds both versions of the page.
+    await expect
+      .poll(async () => (await cachedUrls(page)).filter((key) => key.includes('/index.html')))
+      .toEqual([`${url}index.html?__WB_REVISION__=version-2`])
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-version', '2')
   } finally {
