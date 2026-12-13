@@ -19,7 +19,7 @@ test.each([
   [
     'a code in a parameter',
     'link ?code=abc&next=1 refused',
-    'link ?code=[filtered]&next=1 refused',
+    'link ?code=[filtered]&next=[filtered] refused',
   ],
   ['a token hash', 'link ?token_hash=abc refused', 'link ?token_hash=[filtered] refused'],
   [
