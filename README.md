@@ -11,4 +11,12 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+The integration tests run on a local Supabase stack, which needs Docker:
+
+```bash
+pnpm db:start
+pnpm test:integration
+pnpm db:stop
+```
+
 Commands, code rules and repository map: [AGENTS.md](AGENTS.md).

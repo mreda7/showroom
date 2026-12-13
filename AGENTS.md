@@ -1,8 +1,8 @@
 # ShowroomFlash
 
 Web application for car dealers, with a French user interface. Stack: React, Vite, TypeScript,
-Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage, Edge Functions) and Vercel come
-with later tickets.
+Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage), local only for now. Edge
+Functions, hosted projects and Vercel come with later tickets.
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
 (skills `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`,
@@ -11,12 +11,16 @@ Machine settings: `agentic.config.json`.
 
 ## Map
 
-| Path                 | What                                                                      |
-| -------------------- | ------------------------------------------------------------------------- |
-| `src/`               | The application. `@/` is an alias of this directory.                      |
-| `src/components/ui/` | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it. |
-| `src/test/`          | Test setup. Unit tests live next to the code (`*.test.tsx`).              |
-| `.github/workflows/` | `ci.yml` (checks, secret scan) and `agentic-pr-checks.yml` (copied).      |
+| Path                  | What                                                                              |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `src/`                | The application. `@/` is an alias of this directory.                              |
+| `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.         |
+| `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                      |
+| `src/lib/supabase.ts` | Browser Supabase client.                                                          |
+| `supabase/`           | Configuration of the local stack and `migrations/`.                               |
+| `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.     |
+| `tooling/`            | Build checks: allow-list of the `VITE_*` variables.                               |
+| `.github/workflows/`  | `ci.yml` (checks, integration, secret scan) and `agentic-pr-checks.yml` (copied). |
 
 ## Commands
 
@@ -25,11 +29,14 @@ install: pnpm install --frozen-lockfile
 typecheck: pnpm typecheck
 lint: pnpm lint
 test: pnpm test
+integration: pnpm test:integration
 e2e: none
 format-check: pnpm format:check
 ```
 
 Also: `pnpm dev` (local server), `pnpm build` (writes `dist/`), `pnpm format` (fixes the format).
+`pnpm db:start`, `pnpm db:stop` and `pnpm db:reset` (applies every migration from zero) drive the
+local Supabase stack. They need Docker, and so do the integration tests; `pnpm test` does not.
 
 ## Rules
 
@@ -39,6 +46,7 @@ Also: `pnpm dev` (local server), `pnpm build` (writes `dist/`), `pnpm format` (f
 - (blocking) Every new table ships with row level security (RLS), explicit grants and an isolation
   test.
 - (blocking) No product document, price or business target in this public repository.
+- A change under `supabase/` must run `pnpm test:integration`.
 - TypeScript is `strict`; no `any`.
 - Code and comments are in English. User-facing text is in French.
 - Screens meet WCAG 2.2 AA.
