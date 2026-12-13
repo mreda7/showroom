@@ -1,0 +1,46 @@
+name: Database
+
+# Applies the migrations to the hosted projects: preview from a pull request to `main`, production
+# after the merge, once a human approved the run. Setup: docs/environments.md.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['supabase/migrations/**']
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**']
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: migrate ${{ github.event_name == 'push' && 'production' || 'preview' }}
+    # A pull request from a fork has no secret, and must not touch a database.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+    # One run at a time on each database, and never stopped in the middle of a migration.
+    concurrency:
+      group: database-${{ github.event_name == 'push' && 'production' || 'preview' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # No `cache`: this job uses secrets, and other workflows can write to the cache.
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      # `--remote` is the linked project: without it, the command targets a local database.
+      - name: Apply the migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          pnpm exec supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          pnpm exec supabase db push --remote --yes
