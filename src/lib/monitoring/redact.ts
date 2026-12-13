@@ -6,7 +6,7 @@ const PARAMETERS =
   /([?#&][\w.[\]-]+|\b(?:code|\w*token(?:_hash)?|api_?key|password|secret))=[^\s&#"'<>),;]+/gi
 /** A secret in an object, a header or a sentence. Its value goes up to the closing quote, if any. */
 const SECRETS =
-  /\b((?:authorization|\w*token(?:_hash)?|api_?key|password|secret)["'\\]*\s*[:=]\s*)(?:\\*"(?:\\.|[^"\\])*"?|\\*'(?:\\.|[^'\\])*'?|(?:(?:Bearer|Basic)\s+)?[^\s&"'<>),;}]+)/gi
+  /\b((?:authorization|\w*token(?:_hash)?|\w*api_?key|\w*password|\w*secret)["'\\]*\s*[:=]\s*)(?:\\*"(?:\\.|[^"\\])*"?|\\*'(?:\\.|[^'\\])*'?|(?:(?:Bearer|Basic)\s+)?[^\s&"'<>),;}]+)/gi
 const JWTS = /\beyJ[\w-]+(?:\.[\w-]*)*/g
 const UUIDS = /\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi
 /** Bounded on purpose: a long text without any `@` must stay fast to read. */
@@ -40,8 +40,9 @@ function decode(text: string): string {
 const redactLinksAndAccounts = (text: string) =>
   text
     .replace(URLS, redactUrl)
-    .replace(PARAMETERS, '$1=[filtered]')
+    // First: it reads a whole value, where the next one stops at a space or a quote.
     .replace(SECRETS, '$1[filtered]')
+    .replace(PARAMETERS, '$1=[filtered]')
     .replace(JWTS, '[token]')
     .replace(EMAILS, '[email]')
 

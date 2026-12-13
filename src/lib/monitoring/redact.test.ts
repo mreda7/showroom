@@ -182,3 +182,11 @@ test('redactText reads a text encoded several times', () => {
 
   expect(redactText(`GET /vehicles/${twice} failed`)).toBe('GET /vehicles/[phone] failed')
 })
+
+test.each([
+  'token=Bearer opaque-value',
+  String.raw`password=\"first opaque-value\"`,
+  'client_secret: opaque-value',
+])('redactText removes the whole secret of %s, whatever the separator', (text) => {
+  expect(redactText(text)).not.toContain('opaque-value')
+})
