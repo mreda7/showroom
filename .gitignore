@@ -25,3 +25,4 @@ supabase/.temp/
 
 # Product documents, kept out of this public repository
 docs/prd*.md
+docs/design/
