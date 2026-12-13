@@ -1,5 +1,7 @@
 import type { Plugin } from 'vite'
 
+import { findEnvironmentProblems } from './environments.ts'
+
 /** Variables that may reach the browser. Everything in them is public. */
 export const ALLOWED_CLIENT_VARIABLES = [
   'VITE_SUPABASE_URL',
@@ -51,7 +53,7 @@ export function findClientEnvProblems(env: Record<string, unknown>): string[] {
   })
 }
 
-/** Stops the build when a variable that must stay private would be compiled into the bundle. */
+/** Stops the build when a client variable is private, or belongs to another environment. */
 export function clientEnvCheck(): Plugin {
   return {
     name: 'client-env-check',
@@ -64,7 +66,10 @@ export function clientEnvCheck(): Plugin {
       }
     },
     configResolved(config) {
-      const problems = findClientEnvProblems(config.env)
+      const problems = [
+        ...findClientEnvProblems(config.env),
+        ...findEnvironmentProblems(config.env, process.env.VERCEL_ENV),
+      ]
       if (problems.length > 0) {
         throw new Error(`Unsafe client variables:\n- ${problems.join('\n- ')}`)
       }
