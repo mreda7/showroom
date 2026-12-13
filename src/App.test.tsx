@@ -1,8 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { expect, test } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 
 import { routes } from '@/routes'
+import { openSession } from '@/test/auth-server'
+
+beforeEach(() => {
+  openSession()
+})
 
 function open(...addresses: string[]) {
   const router = createMemoryRouter(routes, { initialEntries: addresses })
@@ -10,7 +15,7 @@ function open(...addresses: string[]) {
   return router
 }
 
-const heading = () => screen.getByRole('heading', { level: 1 })
+const findHeading = () => screen.findByRole('heading', { level: 1 })
 const tab = (name: string) => screen.getByRole('link', { name })
 
 function expectOnlyActiveTab(name: string) {
@@ -23,10 +28,10 @@ function expectOnlyActiveTab(name: string) {
 test.each([
   ['/vehicules/nouveau', 'Nouveau véhicule', 'Nouveau véhicule'],
   ['/vehicules', 'Mes véhicules', 'Mes véhicules & profil'],
-])('%s opens the page "%s"', (address, title, activeTab) => {
+])('%s opens the page "%s"', async (address, title, activeTab) => {
   open(address)
 
-  expect(heading()).toHaveTextContent(title)
+  expect(await findHeading()).toHaveTextContent(title)
   expect(document.title).toBe(`${title} · ShowroomFlash`)
   expect(screen.getByText('Bientôt disponible.')).toBeVisible()
   expectOnlyActiveTab(activeTab)
@@ -34,6 +39,7 @@ test.each([
 
 test('a tab opens its page, and Back returns to the first tab', async () => {
   const router = open('/vehicules/nouveau')
+  await findHeading()
 
   fireEvent.click(tab('Mes véhicules & profil'))
   expect(await screen.findByRole('heading', { level: 1, name: 'Mes véhicules' })).toBeVisible()
@@ -45,9 +51,9 @@ test('a tab opens its page, and Back returns to the first tab', async () => {
   expectOnlyActiveTab('Nouveau véhicule')
 })
 
-test('an unknown address shows a link to the home page', () => {
+test('an unknown address shows a link to the home page', async () => {
   open('/inconnu')
 
-  expect(heading()).toHaveTextContent('Page introuvable')
+  expect(await findHeading()).toHaveTextContent('Page introuvable')
   expect(screen.getByRole('link')).toHaveAttribute('href', '/')
 })

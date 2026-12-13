@@ -1,11 +1,22 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { preview } from 'vite'
 
 import vercel from '../vercel.json' with { type: 'json' }
+import { test } from './acceptance/support/accounts.ts'
+import { stack } from './acceptance/support/stack.ts'
+import { logIn } from './support/signed-in.ts'
 
-test('both tabs and the service worker work with the headers of production', async ({ page }) => {
+test('both tabs and the service worker work with the headers of production', async ({
+  accounts,
+  page,
+}) => {
   const headers = Object.fromEntries(
     vercel.headers.flatMap((rule) => rule.headers.map(({ key, value }) => [key, value])),
+  )
+  // The tests use the local stack, which the deployed policy does not know.
+  headers['Content-Security-Policy'] = headers['Content-Security-Policy']?.replace(
+    "connect-src 'self'",
+    `connect-src 'self' ${new URL(stack.apiUrl).origin}`,
   )
   const server = await preview({
     configFile: false,
@@ -21,7 +32,9 @@ test('both tabs and the service worker work with the headers of production', asy
     const address = server.httpServer.address()
     if (!address || typeof address === 'string') throw new Error('No port')
 
-    const response = await page.goto(`http://127.0.0.1:${address.port}/vehicules/nouveau`)
+    const origin = `http://127.0.0.1:${address.port}`
+    await logIn(page, await accounts.register(), origin)
+    const response = await page.goto(`${origin}/vehicules/nouveau`)
     expect(response?.headers()['content-security-policy']).toContain("script-src 'self'")
     await page.evaluate(() => navigator.serviceWorker.ready)
     const tabs = page.getByRole('navigation', { name: 'Navigation principale' })

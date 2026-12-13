@@ -40,7 +40,15 @@ test('a visitor signs up, then confirms the address in another browser', async (
 })
 
 test('the public pages fit the width of a phone', async ({ page }) => {
-  for (const address of ['/', '/inscription', '/verifier-email', '/confirmation', '/connexion']) {
+  for (const address of [
+    '/',
+    '/inscription',
+    '/verifier-email',
+    '/confirmation',
+    '/connexion',
+    '/mot-de-passe-oublie',
+    '/nouveau-mot-de-passe',
+  ]) {
     await page.goto(address)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(await page.locator('html').evaluate((html) => html.scrollWidth)).toBe(375)
