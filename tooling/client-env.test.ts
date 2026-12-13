@@ -67,6 +67,14 @@ test('stops the build of the application', async () => {
   expect(String(error)).not.toContain('private-value')
 })
 
+test('keeps the variables that Vercel adds by itself out of the bundle', async () => {
+  vi.stubEnv('VITE_VERCEL_GIT_COMMIT_AUTHOR_NAME', 'private-value')
+
+  const { env } = await resolveConfig({ root }, 'build')
+
+  expect(env).not.toHaveProperty('VITE_VERCEL_GIT_COMMIT_AUTHOR_NAME')
+})
+
 test('.env.example lists exactly the allowed client variables, without a value', () => {
   const lines = readFileSync(`${root}/.env.example`, 'utf8').split('\n')
 

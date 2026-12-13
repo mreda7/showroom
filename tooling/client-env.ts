@@ -42,6 +42,13 @@ export function clientEnvCheck(): Plugin {
   return {
     name: 'client-env-check',
     apply: 'build',
+    // Vercel adds its own VITE_VERCEL_* variables to every build, commit author included. The
+    // application uses none: drop them here, before Vite reads the environment.
+    config() {
+      for (const name of Object.keys(process.env)) {
+        if (name.startsWith('VITE_VERCEL_')) Reflect.deleteProperty(process.env, name)
+      }
+    },
     configResolved(config) {
       const problems = findClientEnvProblems(config.env)
       if (problems.length > 0) {
