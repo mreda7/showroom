@@ -49,6 +49,8 @@ test('the end of a tall page stays above the tab bar, safe area included', async
 
   const logOut = page.getByRole('button', { name: 'Se déconnecter' })
   await logOut.evaluate((button) => {
+    // At once, so that the page has its final height before the scroll.
+    button.style.transition = 'none'
     button.style.marginTop = '2000px'
   })
   await page.evaluate(() => {

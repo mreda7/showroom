@@ -29,7 +29,7 @@ test('a logout reaches the other tabs, and Back does not reopen the page', async
 
 test('a recovery only ends with a new password', async ({ accounts, context, page }) => {
   const account = await accounts.register()
-  const form = page.getByRole('heading', { name: 'Nouveau mot de passe' })
+  const form = page.getByRole('heading', { name: 'Nouveau mot de passe', exact: true })
 
   await page.goto('/connexion')
   await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click()
@@ -46,7 +46,9 @@ test('a recovery only ends with a new password', async ({ accounts, context, pag
   await expect(page).toHaveURL('/nouveau-mot-de-passe')
   const otherTab = await context.newPage()
   await otherTab.goto('/')
-  await expect(otherTab.getByRole('heading', { name: 'Nouveau mot de passe' })).toBeVisible()
+  await expect(
+    otherTab.getByRole('heading', { name: 'Nouveau mot de passe', exact: true }),
+  ).toBeVisible()
 
   await page.getByLabel('Nouveau mot de passe').fill(crypto.randomUUID())
   await page.getByRole('button', { name: 'Enregistrer' }).click()
