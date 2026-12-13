@@ -60,7 +60,7 @@ describe('sign-up', () => {
     },
   )
 
-  test.each(['example.test', 'notmailinator.com'])('%s is accepted', async (domain) => {
+  test.each(['example.test', 'look-alike-mailinator.com'])('%s is accepted', async (domain) => {
     const { error, counts } = await signUp(newTestEmail(domain))
 
     expect(error).toBeNull()
@@ -114,7 +114,7 @@ describe('answer of the hook', () => {
 
   test.each([
     'user@example.test',
-    'user@notmailinator.com',
+    'user@look-alike-mailinator.com',
     'user@mailinator.com.example.test',
     'mailinator.com@example.test',
     '"a@mailinator.com"@example.test',
