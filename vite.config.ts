@@ -66,6 +66,8 @@ export default defineConfig({
       'tooling/**/*.test.ts',
       'tests/integration/support/**/*.test.ts',
     ],
+    // Otherwise a style sheet is empty, even read as text.
+    css: true,
     setupFiles: ['./src/test/setup.ts'],
   },
 })

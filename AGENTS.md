@@ -20,8 +20,9 @@ Machine settings: `agentic.config.json`.
 | `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.             |
 | `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                          |
 | `src/lib/supabase.ts` | Browser Supabase client.                                                              |
+| `src/lib/account.ts`  | Sign-up, resend and confirmation. Never reveals whether an account exists.            |
 | `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser. |
-| `supabase/`           | Configuration of the local stack and `migrations/`.                                   |
+| `supabase/`           | Configuration of the local stack, `migrations/` and `templates/` of the emails.       |
 | `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.         |
 | `e2e/`                | Playwright tests, on the production build. `acceptance/` is locked.                   |
 | `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.    |
