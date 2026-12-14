@@ -11,7 +11,7 @@ import { changePassword, openRecovery } from '@/lib/account'
 import { checkPassword, PASSWORD_HINT } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
 import { useSession, useUserId } from '@/lib/session'
-import { closeSession } from '@/lib/stored-session'
+import { closeSession, readStoredUserId } from '@/lib/stored-session'
 import { supabase } from '@/lib/supabase'
 import { useEmailLink } from '@/lib/use-email-link'
 import { useInvalidFocus } from '@/lib/use-invalid-focus'
@@ -86,7 +86,9 @@ function NewPasswordForm({ userId, onCancel }: { userId: string; onCancel: () =>
     setPending(true)
     const answer = await changePassword(supabase, password, userId)
     // The server does not accept this recovery any more: another link is needed.
-    if (answer.result === 'invalid_link') await closeSession()
+    // Another account may have replaced it during the request: its session stays.
+    const isReplaced = (readStoredUserId() ?? userId) !== userId
+    if (answer.result === 'invalid_link' && !isReplaced) await closeSession()
     setPending(false)
     if (answer.result === 'same_password' || answer.result === 'weak_password') {
       setErrors({ password: explain(answer) })

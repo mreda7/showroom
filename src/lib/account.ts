@@ -170,7 +170,7 @@ const isRecoveryOver = (error: unknown) =>
  * Only for the user of the recovery: another account may have replaced the session meanwhile.
  *
  * The server closes the other sessions itself when the password changes: someone else may have opened
- * them. The second call only repeats it, so its failure changes nothing.
+ * them. A request for it from here could reach the sessions of an account that came next.
  */
 export async function changePassword(
   client: SupabaseClient,
@@ -185,7 +185,6 @@ export async function changePassword(
     return { result: 'unexpected', detail: 'another session' }
   }
   const error = await ask(() => client.auth.updateUser({ password }))
-  if (error) return isRecoveryOver(error) ? { result: 'invalid_link' } : readError(error)
-  await ask(() => client.auth.signOut({ scope: 'others' }))
-  return { result: 'accepted' }
+  if (!error) return { result: 'accepted' }
+  return isRecoveryOver(error) ? { result: 'invalid_link' } : readError(error)
 }

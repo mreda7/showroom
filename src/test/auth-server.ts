@@ -57,6 +57,7 @@ export function startAuthServer() {
   let settingsAnswer = settings(false)
   let profileAnswer = profile('Garage Test')
   let heldSave: Promise<void> | undefined
+  let heldRequest: Promise<Answer> | undefined
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input)
     const path = url.pathname.replace('/auth/v1', '')
@@ -88,6 +89,11 @@ export function startAuthServer() {
       redirectTo: url.searchParams.get('redirect_to'),
       body: JSON.parse(String(init?.body)) as Record<string, unknown>,
     })
+    if (heldRequest) {
+      const held = heldRequest
+      heldRequest = undefined
+      return respond(await held)
+    }
     return respond(answer)
   })
   return {
@@ -107,6 +113,18 @@ export function startAuthServer() {
       let release = () => {}
       heldSave = new Promise((resolve) => {
         release = resolve
+      })
+      return () => {
+        release()
+      }
+    },
+    /** The next request of the account waits for this answer, until the returned function is called. */
+    holdNextRequest: (late: Answer) => {
+      let release = () => {}
+      heldRequest = new Promise((resolve) => {
+        release = () => {
+          resolve(late)
+        }
       })
       return () => {
         release()

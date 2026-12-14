@@ -143,17 +143,6 @@ test('a new password closes the other sessions, and replaces the old one', async
   expect(await logIn(newBrowser(), { ...account, password })).toEqual({ result: 'accepted' })
 })
 
-test('the server closes the other sessions by itself, without the second call', async () => {
-  const account = await register()
-  const older = newBrowser()
-  await logIn(older, account)
-  const browser = await recover(account.email)
-
-  const { error } = await browser.auth.updateUser({ password: crypto.randomUUID() })
-  expect(error).toBeNull()
-  expect((await older.auth.refreshSession()).error?.code).toBe('refresh_token_not_found')
-})
-
 test('a recovery never changes the password of another account', async () => {
   const account = await register()
   const browser = newBrowser()

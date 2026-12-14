@@ -81,7 +81,8 @@ test('the button uses the link once, then the form changes the password', async 
     { path: '/verify', body: { token_hash: 'opaque-hash', type: 'recovery' } },
     { path: '/user', body: { password: PASSWORD } },
   ])
-  await vi.waitFor(() => expect(signOuts).toEqual(['others']))
+  // The server closes the other sessions itself.
+  expect(signOuts).toEqual([])
   expect(localStorage.getItem(SESSION_KEY)).not.toBeNull()
 
   cleanup()
@@ -125,6 +126,24 @@ test('the password of another account never changes, even before the page knows'
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue. Réessayez.')
   expect(requests).toEqual([])
+  expect(localStorage.getItem(SESSION_KEY)).toContain('other-user')
+})
+
+test('a late refusal does not close the session of the account that came next', async () => {
+  await openForm()
+  const answerRequest = server.holdNextRequest(refusal(403, 'session_not_found'))
+  save()
+  await vi.waitFor(() => expect(requests).toHaveLength(1))
+  // The shortcut of an old session removes it without asking the server.
+  openSession({
+    user: { id: 'other-user', aud: 'authenticated', email: 'other@example.test' },
+    expires_at: 1,
+  })
+  await act(async () => {
+    answerRequest()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
   expect(localStorage.getItem(SESSION_KEY)).toContain('other-user')
 })
 
