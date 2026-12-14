@@ -25,7 +25,35 @@
   "auth": {
     // The address of `pnpm dev`.
     "site_url": "http://localhost:5173",
-    "additional_redirect_urls": [],
+    // The end-to-end tests, then `pnpm dev`: the link of an email may open any page of either.
+    "additional_redirect_urls": ["http://127.0.0.1:4173/**", "http://localhost:5173/**"],
+    "enable_anonymous_sign_ins": false,
+    // The same minimum as `src/lib/account-fields.ts`.
+    "minimum_password_length": 10,
+    "email": {
+      "enable_confirmations": true,
+      // A session older than a day cannot change the password.
+      "secure_password_change": true,
+      "template": {
+        "confirmation": {
+          "subject": "Confirmez votre adresse email",
+          "content_path": "./supabase/templates/confirmation.html",
+        },
+        "recovery": {
+          "subject": "Choisissez un nouveau mot de passe",
+          "content_path": "./supabase/templates/recovery.html",
+        },
+      },
+    },
+    // The phone provider is off, but its confirmation counts: while one of the two is not asked for,
+    // the server tells a visitor that an address already has an account.
+    "sms": { "enabled": false, "enable_confirmations": true },
+    "hook": {
+      "before_user_created": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/public/refuse_disposable_email",
+      },
+    },
   },
 
   // Local log explorer: not used, and the slowest service to start.

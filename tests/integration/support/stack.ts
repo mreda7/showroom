@@ -6,6 +6,8 @@ export interface LocalStack {
   dbUrl: string
   publishableKey: string
   secretKey: string
+  /** Absent when the stack was started without it. */
+  mailboxUrl?: string
 }
 
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]']
@@ -15,7 +17,7 @@ export function assertLocalUrl(name: string, value: string): void {
   const url = URL.canParse(value) ? new URL(value) : undefined
   // The PostgreSQL driver lets a `host` parameter replace the host of the URL.
   if (!url || !LOCAL_HOSTS.includes(url.hostname) || url.searchParams.has('host')) {
-    throw new Error(`${name} is not a local URL: the integration tests only run on a local stack`)
+    throw new Error(`${name} is not a local URL: the tests only run on a local stack`)
   }
 }
 
@@ -50,6 +52,7 @@ export function resolveLocalStack(
     dbUrl: readUrl('DB_URL'),
     publishableKey: read('PUBLISHABLE_KEY'),
     secretKey: read('SECRET_KEY'),
+    ...(status.MAILPIT_URL ? { mailboxUrl: readUrl('MAILPIT_URL') } : {}),
   }
 }
 

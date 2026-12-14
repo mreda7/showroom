@@ -65,3 +65,14 @@ test('names a value that the stack does not report', () => {
     'SECRET_KEY',
   )
 })
+
+test('returns the address of the local mailbox, when it runs', () => {
+  const mailbox = { ...status, MAILPIT_URL: 'http://127.0.0.1:54324' }
+  expect(resolveLocalStack({}, () => mailbox).mailboxUrl).toBe(mailbox.MAILPIT_URL)
+  expect(resolveLocalStack({}, () => status).mailboxUrl).toBeUndefined()
+})
+
+test('stops when the stack reports a hosted mailbox', () => {
+  const mailbox = { ...status, MAILPIT_URL: 'https://mail.example.com' }
+  expect(() => resolveLocalStack({}, () => mailbox)).toThrow('MAILPIT_URL')
+})

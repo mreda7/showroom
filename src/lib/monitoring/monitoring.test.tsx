@@ -195,19 +195,6 @@ test('sends one trace per page load and per route change, named after the route'
   expectNoPersonalData()
 })
 
-test('a page load that redirects sends one trace, named after the final route', async () => {
-  startWithFakeTransport()
-  const router = createMemoryRouter(routes)
-  traceRoutes(router)
-  const root = createRoot(document.createElement('div'))
-  act(() => root.render(<RouterProvider router={router} />))
-  await waitForTraces(1)
-  await new Promise((resolve) => setTimeout(resolve, 1200))
-  act(() => root.unmount())
-
-  expect(traces().map(({ transaction }) => transaction)).toEqual(['/vehicules/nouveau'])
-})
-
 test('drops what the filter cannot read, and any other kind of item', async () => {
   const send = vi.fn(() => Promise.resolve({}))
   const transport = filteredTransport(() => ({ send, flush: () => Promise.resolve(true) }))({

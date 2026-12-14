@@ -3,14 +3,16 @@ import type { Client } from 'pg'
 import { dropSampleTable } from '../fixtures/sample-table'
 
 const EMAIL_PREFIX = 'harness-'
-const EMAIL_DOMAIN = '@example.test'
 
-export function newTestEmail(): string {
-  return `${EMAIL_PREFIX}${crypto.randomUUID()}${EMAIL_DOMAIN}`
+export function newTestEmail(domain = 'example.test'): string {
+  return `${EMAIL_PREFIX}${crypto.randomUUID()}@${domain}`
 }
 
 /** Removes everything the harness may have created, including in a run that was interrupted. */
 export async function sweepTestData(db: Client): Promise<void> {
   await dropSampleTable(db)
-  await db.query('delete from auth.users where email like $1', [`${EMAIL_PREFIX}%${EMAIL_DOMAIN}`])
+  // Any domain, but only the form of `newTestEmail`: a developer may use this stack too.
+  await db.query('delete from auth.users where email ~ $1', [
+    `^${EMAIL_PREFIX}[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}@`,
+  ])
 }

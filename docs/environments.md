@@ -24,8 +24,38 @@ Create two projects in an EU region, one for preview and one for production. The
 | Site URL      | The Vercel address of a branch that stays                | The exact production address            |
 | Redirect URLs | `https://<vercel project>-*-<vercel team>.vercel.app/**` | Exact HTTPS addresses, without wildcard |
 
+The emails lead to `/confirmation` and `/nouveau-mot-de-passe`, and Google to the form where the user
+started. In production, the exact list is `https://<production address>` followed by `/confirmation`,
+`/nouveau-mot-de-passe`, `/connexion` and `/inscription`.
+
 Production never lists `localhost`, nor a `vercel.app` address other than its own. An address that is
 not listed is replaced by the site URL.
+
+3. In **Authentication**, apply the settings of `supabase/config.jsonc`. The names below are the ones
+   of the dashboard, which may change:
+
+| Setting                         | Value | Why                                                                              |
+| ------------------------------- | ----- | -------------------------------------------------------------------------------- |
+| Email provider, Confirm email   | On    | No session before the address is verified                                        |
+| Phone provider, Confirm phone   | On    | Otherwise the server tells a visitor that an address already has an account      |
+| Phone provider                  | Off   | Not used. Set **Confirm phone** first: it may be hidden once the provider is off |
+| Anonymous sign-ins              | Off   | Not used                                                                         |
+| Manual linking                  | Off   | Not used                                                                         |
+| Email provider, password length | 10    | The same minimum as the form                                                     |
+| Secure password change          | On    | A session older than a day cannot change the password                            |
+
+4. In **Authentication → Emails**, copy both templates: the subject from `supabase/config.jsonc`
+   (`auth.email.template`) and the body from the file. Copy them again after each change. **Deploy the
+   application first**: the links open its pages.
+
+   | Template           | Subject        | Body                                   | Page                    |
+   | ------------------ | -------------- | -------------------------------------- | ----------------------- |
+   | **Confirm signup** | `confirmation` | `supabase/templates/confirmation.html` | `/confirmation`         |
+   | **Reset password** | `recovery`     | `supabase/templates/recovery.html`     | `/nouveau-mot-de-passe` |
+
+5. Check it: sign up twice with the address of a member of the team that already has a confirmed
+   account. Both times, the application shows "Vérifiez vos emails", and the answer of `/auth/v1/signup`
+   in **Network** is a 200.
 
 The default email service sends 2 messages an hour, and only to members of the Supabase team.
 
@@ -98,6 +128,53 @@ account would open production too. In Supabase, **Account → Access Tokens**:
 
 The two database passwords are different too.
 
+### 6. Disposable email domains
+
+The database refuses a sign-up from a disposable domain, through an auth hook. A migration creates the
+function, but only a human can select it. **Wait until the migrations reached the project**: with a
+hook whose function is missing, every sign-up fails.
+
+1. In **Authentication → Hooks**, add a **Before User Created** hook of type **Postgres**, with the
+   schema `public` and the function `refuse_disposable_email`. Enable it.
+2. Check it with the publishable key. The answer is an error 400 with `disposable_email_domain`, and
+   **Authentication → Users** shows no new user:
+
+   ```bash
+   curl -X POST "https://<host>/auth/v1/signup" \
+     -H "apikey: <publishable key>" -H "Content-Type: application/json" \
+     -d '{"email":"check@mailinator.com","password":"<any long password>"}'
+   ```
+
+The hook does not run for a user created by an administrator, in the dashboard or with a secret key.
+
+A trigger, active without any setting, refuses a change of address to these domains. The auth server
+sends its email before the trigger runs: the new address may receive a link, which does not work.
+
+### 7. Google sign-in
+
+Until this section is done, the provider is off and the application hides the button: it reads the
+public settings of the project, so no release is needed. **In production, turn it on only once the
+legal pages hold their final texts**, once `readRealPublisher` in `src/legal/publisher.ts` is filled: it
+lets anyone in. Until then, preview shows a fictitious publisher.
+
+Use two Google clients, one for preview and one for production. For each one, in the
+[Google Cloud console](https://console.cloud.google.com/auth/overview), whose names may change:
+
+1. In **Google Auth Platform**, fill in **Branding** and choose the **External** audience. In **Data
+   Access**, keep only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`.
+2. For preview, keep the status **Testing** and list the testers. For production, publish the app.
+3. In **Clients**, create an OAuth client of type **Web application**. Its only authorized redirect URI
+   is the address of the Supabase project of that environment, not of the application:
+   `https://<project ref>.supabase.co/auth/v1/callback`.
+4. In the same Supabase project, **Authentication → Sign In / Providers → Google**, paste the client ID
+   and the client secret, then enable the provider. Leave **Skip nonce checks** and **Allow users
+   without an email** off.
+
+The client secret is only in Supabase: never in a `VITE_*` variable, in this repository or in GitHub.
+
+Check it on a phone, in preview: a first sign-in asks for the name of the garage, a later one opens the
+application, and a cancellation returns to the form with "Connexion avec Google annulée."
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
@@ -107,8 +184,21 @@ The two database passwords are different too.
   next run stops, because the history of the database and the files differ.
 - All pull requests share one preview database. While two of them add different migrations, the second
   run stops and changes nothing: merge the first one, update the branch of the second, run it again.
+- **Before a rollback of the application**, look at the pages that the emails open (`/confirmation` and
+  `/nouveau-mot-de-passe`). An older deployment without them breaks every link already sent, and the new
+  ones as long as the templates of step 4 are in place. Roll back to a deployment that has these pages,
+  or fix forward. If it is too late, restore them with `/verifier-email` and `/mot-de-passe-oublie`,
+  where users ask for a new link.
 - A pull request that is closed without a merge leaves its migrations in the preview database. Remove
   them there by hand before the next run: `supabase migration repair`, after undoing the changes.
+
+### Update the list of disposable domains
+
+Add a migration; never edit the previous one. Take `disposable_email_blocklist.conf` at a commit of
+[its repository](https://github.com/disposable-email-domains/disposable-email-domains), check that the
+license is still CC0, and copy the form of `*_disposable_email_domains.sql`: the same header, with the
+new commit and date, then the same `insert` with the whole file. Known domains are skipped. A domain
+that left the source needs its own `delete`, which a human approves on the pull request.
 
 ## Checks after a deployment
 
@@ -130,7 +220,7 @@ On preview, signed in to Vercel. On production, do steps 1 to 3 and 5 after each
    ```
 
 5. Ask for a password recovery email for a member of the Supabase team, in **Authentication → Users**:
-   it arrives, and its link opens this environment.
+   it arrives in French, and its link opens "Continuer" in this environment.
 6. Ask for one with a foreign address, with the publishable key. The link must lead to the site URL:
 
    ```bash

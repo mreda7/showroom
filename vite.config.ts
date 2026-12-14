@@ -56,11 +56,18 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Over the shell and the local files: no test reaches a real project.
+    env: {
+      VITE_SUPABASE_URL: 'https://project.example.test',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    },
     include: [
       'src/**/*.test.{ts,tsx}',
       'tooling/**/*.test.ts',
       'tests/integration/support/**/*.test.ts',
     ],
+    // Otherwise a style sheet is empty, even read as text.
+    css: true,
     setupFiles: ['./src/test/setup.ts'],
   },
 })

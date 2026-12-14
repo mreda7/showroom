@@ -1,17 +1,75 @@
-import { Navigate, type RouteObject } from 'react-router'
+import type { RouteObject } from 'react-router'
 
 import { AppShell } from '@/components/app-shell'
+import { GuestOnly } from '@/components/guest-only'
+import { PublicLayout } from '@/components/public-layout'
+import { SessionGate } from '@/components/session-gate'
+import { SessionProvider } from '@/components/session-provider'
+import { PUBLIC } from '@/lib/session'
+import { ConfirmationPage } from '@/pages/confirmation'
 import { ErrorPage } from '@/pages/error'
+import { ForgotPasswordPage } from '@/pages/forgot-password'
+import { GarageNamePage } from '@/pages/garage-name'
+import { HomePage } from '@/pages/home'
+import { LegalNoticePage, PrivacyPage, TermsPage } from '@/pages/legal'
+import { LoginPage } from '@/pages/login'
+import { NewPasswordPage } from '@/pages/new-password'
 import { NewVehiclePage } from '@/pages/new-vehicle'
 import { NotFoundPage } from '@/pages/not-found'
+import { SignUpPage } from '@/pages/sign-up'
 import { VehiclesPage } from '@/pages/vehicles'
+import { VerifyEmailPage } from '@/pages/verify-email'
 
 export const routes: RouteObject[] = [
   {
     // Catches the render error of any page.
     errorElement: <ErrorPage />,
+    element: (
+      <SessionProvider>
+        <SessionGate />
+      </SessionProvider>
+    ),
     children: [
-      { path: '/', element: <Navigate to="/vehicules/nouveau" replace /> },
+      {
+        element: <PublicLayout />,
+        children: [
+          { path: '/', handle: PUBLIC, element: <HomePage /> },
+          {
+            path: '/inscription',
+            handle: PUBLIC,
+            element: (
+              <GuestOnly>
+                <SignUpPage />
+              </GuestOnly>
+            ),
+          },
+          { path: '/verifier-email', handle: PUBLIC, element: <VerifyEmailPage /> },
+          { path: '/confirmation', handle: PUBLIC, element: <ConfirmationPage /> },
+          {
+            path: '/connexion',
+            handle: PUBLIC,
+            element: (
+              <GuestOnly>
+                <LoginPage />
+              </GuestOnly>
+            ),
+          },
+          {
+            path: '/mot-de-passe-oublie',
+            handle: PUBLIC,
+            element: (
+              <GuestOnly>
+                <ForgotPasswordPage />
+              </GuestOnly>
+            ),
+          },
+          { path: '/nouveau-mot-de-passe', handle: PUBLIC, element: <NewPasswordPage /> },
+          { path: '/conditions', handle: PUBLIC, element: <TermsPage /> },
+          { path: '/confidentialite', handle: PUBLIC, element: <PrivacyPage /> },
+          { path: '/mentions-legales', handle: PUBLIC, element: <LegalNoticePage /> },
+          { path: '/nom-du-garage', element: <GarageNamePage /> },
+        ],
+      },
       {
         // Pages with the tabs. Pages outside this layout show none.
         element: <AppShell />,
@@ -20,7 +78,7 @@ export const routes: RouteObject[] = [
           { path: '/vehicules', element: <VehiclesPage /> },
         ],
       },
-      { path: '*', element: <NotFoundPage /> },
+      { path: '*', handle: PUBLIC, element: <NotFoundPage /> },
     ],
   },
 ]

@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { routes } from '@/routes'
+import { openSession } from '@/test/auth-server'
 
 vi.mock('@/pages/vehicles', () => ({
   VehiclesPage: () => {
@@ -11,6 +12,7 @@ vi.mock('@/pages/vehicles', () => ({
 }))
 
 beforeEach(() => {
+  openSession()
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
@@ -19,10 +21,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('a render error shows the error screen, without technical detail', () => {
+test('a render error shows the error screen, without technical detail', async () => {
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/vehicules'] })} />)
 
-  const alert = screen.getByRole('alert')
+  const alert = await screen.findByRole('alert')
   expect(alert).toHaveTextContent('Une erreur est survenue.')
   expect(document.body).not.toHaveTextContent('Technical detail')
 
@@ -31,11 +33,11 @@ test('a render error shows the error screen, without technical detail', () => {
   expect(button).toHaveFocus()
 })
 
-test('the button reloads the page', () => {
+test('the button reloads the page', async () => {
   const reload = vi.fn()
   vi.stubGlobal('location', { ...window.location, reload })
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/vehicules'] })} />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Recharger' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Recharger' }))
   expect(reload).toHaveBeenCalledOnce()
 })
