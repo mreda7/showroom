@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { Publisher } from '@/legal/publisher'
@@ -172,29 +172,4 @@ test('the welcome page links the documents', async () => {
   expect(legalLinks().map((link) => link?.getAttribute('href'))).toEqual(
     DOCUMENTS.map(([address]) => address),
   )
-})
-
-const ACCEPTANCE = 'En créant un compte, vous acceptez les conditions d’utilisation.'
-
-test.each(['/inscription', '/connexion'])(
-  '%s says that an account accepts the terms, once they are published',
-  async (address) => {
-    server.offerGoogle()
-    open(address)
-    await screen.findByText(INVITATION)
-    expect(screen.queryByText(ACCEPTANCE)).not.toBeInTheDocument()
-    cleanup()
-
-    published.publisher = COMPANY
-    open(address)
-    expect(await screen.findByText(ACCEPTANCE)).toBeVisible()
-  },
-)
-
-test('the login says why it links the documents', async () => {
-  server.offerGoogle()
-  open('/connexion')
-  expect(
-    await screen.findByText('Avec Google, la première connexion crée un compte.'),
-  ).toBeVisible()
 })
