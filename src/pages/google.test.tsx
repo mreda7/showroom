@@ -95,6 +95,17 @@ test('the buttons work again when the browser goes back to the same page', async
   expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled()
 })
 
+test('a departure that fails says so, and the buttons work again', async () => {
+  vi.spyOn(supabase.auth, 'signInWithOAuth').mockRejectedValue(new Error('No storage'))
+  server.offerGoogle()
+  open('/inscription')
+  fireEvent.click(await findGoogle())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
+  expect(await findGoogle()).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Créer mon compte' })).toBeEnabled()
+})
+
 test('Google cannot be opened while the form is sent', async () => {
   server.offerGoogle()
   server.answer('pending')
@@ -121,7 +132,7 @@ const RETURNS: [string, string, string][] = [
     'a disposable address',
     refused({
       error: 'invalid_request',
-      error_code: 'hook_error',
+      error_code: 'unknown',
       error_description: 'disposable_email_domain',
     }),
     DISPOSABLE,

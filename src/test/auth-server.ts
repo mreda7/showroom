@@ -59,7 +59,11 @@ export function startAuthServer() {
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input)
     const path = url.pathname.replace('/auth/v1', '')
-    if (path === '/settings') return respond(settingsAnswer)
+    if (path === '/settings') {
+      // The gateway of Supabase refuses a request without the public key.
+      const hasKey = new Headers(init?.headers).has('apikey')
+      return respond(hasKey ? settingsAnswer : { status: 401, body: {} })
+    }
     if (path === '/rest/v1/garage_profiles') {
       const { method = 'GET', body } = init ?? {}
       profileRequests.push({

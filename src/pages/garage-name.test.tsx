@@ -159,6 +159,26 @@ test.each([
   expect(await findTitle(TITLE)).toBeVisible()
 })
 
+test('without network, the application opens at once', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  server.setGarage({ answer: 'pending' })
+  open('/vehicules')
+
+  expect(await findTitle('Mes véhicules')).toBeVisible()
+})
+
+test('with an unreadable profile, the question still shows when asked for, and saves', async () => {
+  server.setGarage({ answer: 'offline' })
+  const router = open(ADDRESS)
+  expect(await findTitle(TITLE)).toBeVisible()
+
+  server.setGarage('Garage Test')
+  fireEvent.change(field(), { target: { value: 'Garage Test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
+  expect(await findTitle('Nouveau véhicule')).toBeVisible()
+  expect(router.state.location.pathname).toBe('/vehicules/nouveau')
+})
+
 test('a network that does not answer delays the application for a few seconds only', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   server.setGarage({ answer: 'pending' })
