@@ -41,7 +41,7 @@ async function openSession() {
 test('the name is missing at the first session, saved, then present at the next one', async () => {
   const first = await openSession()
   expect(await readGarage(first)).toBe('missing')
-  expect(await saveGarageName(first, 'Garage Test')).toEqual({ result: 'accepted' })
+  expect(await saveGarageName(first, 'Garage Test', userId)).toEqual({ result: 'accepted' })
   expect(await readGarage(first)).toBe('named')
 
   const { data } = await actors.admin.from('garage_profiles').select().eq('user_id', userId)
@@ -49,7 +49,21 @@ test('the name is missing at the first session, saved, then present at the next 
   expect(await readGarage(await openSession())).toBe('named')
 })
 
+test('a session never saves the name of another user', async () => {
+  const { client, id } = actors.userA
+  expect(await saveGarageName(client, 'Forged', userId)).toEqual({
+    result: 'unexpected',
+    detail: 'no profile',
+  })
+
+  const { data } = await actors.admin
+    .from('garage_profiles')
+    .select('garage_name')
+    .in('user_id', [userId, id])
+  expect(data).not.toContainEqual({ garage_name: 'Forged' })
+})
+
 test('a visitor reads and saves nothing', async () => {
   expect(await readGarage(actors.anonymous)).toBe('unreadable')
-  expect((await saveGarageName(actors.anonymous, 'Forged')).result).toBe('unexpected')
+  expect((await saveGarageName(actors.anonymous, 'Forged', userId)).result).toBe('unexpected')
 })

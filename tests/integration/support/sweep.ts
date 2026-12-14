@@ -11,5 +11,8 @@ export function newTestEmail(domain = 'example.test'): string {
 /** Removes everything the harness may have created, including in a run that was interrupted. */
 export async function sweepTestData(db: Client): Promise<void> {
   await dropSampleTable(db)
-  await db.query('delete from auth.users where email like $1', [`${EMAIL_PREFIX}%`])
+  // Any domain, but only the form of `newTestEmail`: a developer may use this stack too.
+  await db.query('delete from auth.users where email ~ $1', [
+    `^${EMAIL_PREFIX}[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}@`,
+  ])
 }

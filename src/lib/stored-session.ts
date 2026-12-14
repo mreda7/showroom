@@ -1,7 +1,10 @@
 import { logOut } from '@/lib/account'
 import { SESSION_KEY, supabase } from '@/lib/supabase'
 
-/** Present from the use of a recovery link until the password is changed or the user signs out. */
+/**
+ * Holds the id of the user from the use of a recovery link until the password is changed or the user
+ * signs out. It says nothing about another account that replaces the session.
+ */
 const RECOVERY_KEY = 'unfinished-recovery'
 
 /** A browser may forbid the storage: the client then keeps the session in memory. */
@@ -16,6 +19,16 @@ function withStorage<T>(action: (storage: Storage) => T): T | undefined {
 /** Also true for a session that the client could not renew yet, without network. */
 export const hasStoredSession = () =>
   Boolean(withStorage((storage) => storage.getItem(SESSION_KEY)))
+
+/** The truth for every tab: the messages of the client arrive later. */
+export function readStoredUserId(): string | undefined {
+  return withStorage((storage) => {
+    const session = JSON.parse(storage.getItem(SESSION_KEY) ?? 'null') as {
+      user?: { id?: string }
+    } | null
+    return session?.user?.id
+  })
+}
 
 /** The client renews a session that ends within this time before it does anything else. */
 const RENEWAL_MARGIN_MS = 90_000
@@ -55,21 +68,22 @@ export function onSessionForgotten(callback: () => void): () => void {
 }
 
 /** Only when the browser forbids the storage. Otherwise the other tabs could not end a recovery. */
-let isRecoveringInMemory = false
+let recoveringInMemory: string | undefined
 
-export const isRecovering = () =>
-  isRecoveringInMemory || Boolean(withStorage((storage) => storage.getItem(RECOVERY_KEY)))
+export const isRecovering = (userId: string | undefined) =>
+  userId !== undefined &&
+  userId === (recoveringInMemory ?? withStorage((storage) => storage.getItem(RECOVERY_KEY)))
 
-export const startRecovery = () => {
+export const startRecovery = (userId: string) => {
   const isStored = withStorage((storage) => {
-    storage.setItem(RECOVERY_KEY, 'true')
+    storage.setItem(RECOVERY_KEY, userId)
     return true
   })
-  isRecoveringInMemory = !isStored
+  recoveringInMemory = isStored ? undefined : userId
 }
 
 export const endRecovery = () => {
-  isRecoveringInMemory = false
+  recoveringInMemory = undefined
   withStorage((storage) => {
     storage.removeItem(RECOVERY_KEY)
   })

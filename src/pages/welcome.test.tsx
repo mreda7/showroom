@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 
 import { openSession } from '@/test/auth-server'
@@ -23,6 +23,16 @@ test('"Commencer" leads to sign-up', async () => {
   fireEvent.click(await screen.findByRole('link', { name: 'Commencer' }))
   expect(await findTitle('Créer mon garage')).toHaveFocus()
   expect(router.state.location.pathname).toBe('/inscription')
+})
+
+test('Back moves the focus to the title, but the first page leaves it alone', async () => {
+  const router = open('/inscription')
+  expect(await findTitle('Créer mon garage')).not.toHaveFocus()
+  fireEvent.click(screen.getByRole('link', { name: 'Déjà inscrit ? Se connecter' }))
+  expect(await findTitle('Connexion')).toHaveFocus()
+
+  await act(() => router.navigate(-1))
+  expect(await findTitle('Créer mon garage')).toHaveFocus()
 })
 
 test.each(['/', '/inscription'])('%s has a link to the login page', async (address) => {

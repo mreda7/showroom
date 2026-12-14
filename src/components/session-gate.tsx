@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation, useMatches } from 'react-router'
 
 import { Loading } from '@/components/loading'
-import { MarkNamedContext, PUBLIC, useSession } from '@/lib/session'
+import { MarkNamedContext, PUBLIC, useSession, useUserId } from '@/lib/session'
 import { useGarage } from '@/lib/use-garage'
 
 const NEW_PASSWORD = '/nouveau-mot-de-passe'
@@ -13,7 +13,8 @@ const GARAGE_NAME = '/nom-du-garage'
  */
 export function SessionGate() {
   const session = useSession()
-  const { garage, markNamed } = useGarage(session === 'signed in')
+  const userId = useUserId()
+  const { garage, markNamed } = useGarage(session === 'signed in' ? (userId ?? '') : undefined)
   const { pathname } = useLocation()
   const isPublic = useMatches().at(-1)?.handle === PUBLIC
 

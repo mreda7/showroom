@@ -76,6 +76,10 @@ async function takeRecoveryLink(email: string) {
   }
 }
 
+async function readUserId(browser: ReturnType<typeof newBrowser>) {
+  return (await browser.auth.getSession()).data.session?.user.id ?? ''
+}
+
 async function recover(email: string) {
   await askForRecovery(newBrowser(), email, ORIGIN)
   const { token } = await takeRecoveryLink(email)
@@ -125,15 +129,41 @@ test('a new password closes the other sessions, and replaces the old one', async
   expect(await logIn(older, account)).toEqual({ result: 'accepted' })
 
   const browser = await recover(account.email)
-  expect(await changePassword(browser, account.password)).toEqual({ result: 'same_password' })
-  expect(await changePassword(browser, '123456789')).toEqual({ result: 'weak_password' })
+  const userId = await readUserId(browser)
+  expect(await changePassword(browser, account.password, userId)).toEqual({
+    result: 'same_password',
+  })
+  expect(await changePassword(browser, '123456789', userId)).toEqual({ result: 'weak_password' })
   const password = crypto.randomUUID()
-  expect(await changePassword(browser, password)).toEqual({ result: 'accepted' })
+  expect(await changePassword(browser, password, userId)).toEqual({ result: 'accepted' })
 
   expect((await older.auth.refreshSession()).error?.code).toBe('refresh_token_not_found')
   expect((await browser.auth.refreshSession()).error).toBeNull()
   expect(await logIn(newBrowser(), account)).toEqual({ result: 'login_refused' })
   expect(await logIn(newBrowser(), { ...account, password })).toEqual({ result: 'accepted' })
+})
+
+test('the server closes the other sessions by itself, without the second call', async () => {
+  const account = await register()
+  const older = newBrowser()
+  await logIn(older, account)
+  const browser = await recover(account.email)
+
+  const { error } = await browser.auth.updateUser({ password: crypto.randomUUID() })
+  expect(error).toBeNull()
+  expect((await older.auth.refreshSession()).error?.code).toBe('refresh_token_not_found')
+})
+
+test('a recovery never changes the password of another account', async () => {
+  const account = await register()
+  const browser = newBrowser()
+  await logIn(browser, account)
+
+  expect(await changePassword(browser, crypto.randomUUID(), crypto.randomUUID())).toEqual({
+    result: 'unexpected',
+    detail: 'another session',
+  })
+  expect(await logIn(newBrowser(), account)).toEqual({ result: 'accepted' })
 })
 
 test('a recovery that is more than a day old needs another link', async () => {
@@ -145,7 +175,10 @@ test('a recovery that is more than a day old needs another link', async () => {
     [email],
   )
 
-  expect(await changePassword(browser, crypto.randomUUID())).toEqual({ result: 'invalid_link' })
+  const userId = await readUserId(browser)
+  expect(await changePassword(browser, crypto.randomUUID(), userId)).toEqual({
+    result: 'invalid_link',
+  })
 })
 
 test('logging out closes this session only', async () => {

@@ -18,7 +18,15 @@ export async function readGarage(client: SupabaseClient): Promise<Garage> {
   return profile.garage_name === null ? 'missing' : 'named'
 }
 
-export async function saveGarageName(client: SupabaseClient, name: string): Promise<Answer> {
+/**
+ * For the user that the page asked, and not for the session of this moment: row level security then
+ * refuses the request when another account replaced it.
+ */
+export async function saveGarageName(
+  client: SupabaseClient,
+  name: string,
+  userId: string,
+): Promise<Answer> {
   const { data: current, error: sessionError } = await client.auth.getSession()
   // The client gives this status to a request without answer.
   if (isAuthError(sessionError) && sessionError.status === 0) return { result: 'network' }
@@ -27,7 +35,7 @@ export async function saveGarageName(client: SupabaseClient, name: string): Prom
   const { data, error, status } = await client
     .from('garage_profiles')
     .update({ garage_name: name })
-    .eq('user_id', current.session.user.id)
+    .eq('user_id', userId)
     .select('id')
   if (error) {
     // Only the code: the text of the server may repeat the name.

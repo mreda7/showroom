@@ -24,26 +24,28 @@ async function readInTime(): Promise<Garage> {
   }
 }
 
-/** Checks once for each session whether the garage has a name. */
-export function useGarage(isSignedIn: boolean) {
-  const [garage, setGarage] = useState<Garage | 'checking'>('checking')
+/** Checks once for each session whether the garage of this user, when signed in, has a name. */
+export function useGarage(userId: string | undefined) {
+  const [checked, setChecked] = useState<{ userId: string; garage: Garage }>()
 
   useEffect(() => {
-    if (!isSignedIn) return
+    if (userId === undefined) return
     let isCurrent = true
-    void readInTime().then((answer) => {
-      if (isCurrent) setGarage(answer)
+    void readInTime().then((garage) => {
+      if (isCurrent) setChecked({ userId, garage })
     })
     return () => {
       isCurrent = false
-      // The next user may have no name yet.
-      setGarage('checking')
+      setChecked(undefined)
     }
-  }, [isSignedIn])
+  }, [userId])
 
-  const markNamed = useCallback(() => {
-    setGarage('named')
+  /** Does nothing when another account replaced this one during the save. */
+  const markNamed = useCallback((owner: string) => {
+    setChecked((current) => (current?.userId === owner ? { ...current, garage: 'named' } : current))
   }, [])
 
+  // The next user may have no name yet.
+  const garage = checked && checked.userId === userId ? checked.garage : 'checking'
   return { garage, markNamed }
 }

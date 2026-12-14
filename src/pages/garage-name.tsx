@@ -7,7 +7,7 @@ import { RequestButton } from '@/components/request-button'
 import { checkGarageName } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
 import { saveGarageName } from '@/lib/garage'
-import { useMarkNamed } from '@/lib/session'
+import { useMarkNamed, useUserId } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
 import { useInvalidFocus } from '@/lib/use-invalid-focus'
 
@@ -20,6 +20,7 @@ interface Errors {
 /** Asked once, after a first sign-in with Google. `SessionGate` opens the application afterwards. */
 export function GarageNamePage() {
   const markNamed = useMarkNamed()
+  const userId = useUserId() ?? ''
   const [errors, setErrors] = useState<Errors>({})
   const form = useInvalidFocus(errors)
   const [pending, setPending] = useState(false)
@@ -33,9 +34,9 @@ export function GarageNamePage() {
     if (invalid) return
 
     setPending(true)
-    const answer = await saveGarageName(supabase, name)
+    const answer = await saveGarageName(supabase, name, userId)
     setPending(false)
-    if (answer.result === 'accepted') markNamed()
+    if (answer.result === 'accepted') markNamed(userId)
     else setErrors({ form: explain(answer) })
   }
 

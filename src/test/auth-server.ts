@@ -56,6 +56,7 @@ export function startAuthServer() {
   let answer: Answer = { status: 200, body: {} }
   let settingsAnswer = settings(false)
   let profileAnswer = profile('Garage Test')
+  let heldSave: Promise<void> | undefined
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input)
     const path = url.pathname.replace('/auth/v1', '')
@@ -71,6 +72,10 @@ export function startAuthServer() {
         query: url.searchParams,
         body: body ? (JSON.parse(String(body)) as unknown) : undefined,
       })
+      if (method === 'PATCH' && heldSave) {
+        await heldSave
+        return respond({ status: 200, body: [{ id: 'fictitious-profile' }] })
+      }
       return respond(answer === 'offline' ? answer : profileAnswer)
     }
     if (path === '/logout') {
@@ -97,17 +102,35 @@ export function startAuthServer() {
     setGarage: (next: string | null | { answer: Answer }) => {
       profileAnswer = typeof next === 'object' && next ? next.answer : profile(next)
     },
+    /** The save of the name waits, until the function that it returns is called. */
+    holdNextSave: () => {
+      let release = () => {}
+      heldSave = new Promise((resolve) => {
+        release = resolve
+      })
+      return () => {
+        release()
+      }
+    },
     acceptSignUp: () => {
       answer = { status: 200, body: USER }
     },
-    acceptToken: () => {
-      answer = { status: 200, body: SESSION }
+    acceptToken: (userId = USER.id) => {
+      answer = { status: 200, body: { ...SESSION, user: { ...USER, id: userId } } }
     },
   }
 }
 
 /** The key of the client for the address of `vite.config.ts`. */
 export const SESSION_KEY = 'sb-project-auth-token'
+
+/** Another tab, or a return from Google, replaces the session without any sign-out. */
+export async function replaceSession(server: ReturnType<typeof startAuthServer>, userId: string) {
+  const { supabase } = await import('@/lib/supabase')
+  server.acceptToken(userId)
+  await supabase.auth.signInWithPassword({ email: 'other@example.test', password: 'fictitious' })
+  requests.length = 0
+}
 
 export function openSession(values: Partial<typeof SESSION> = {}) {
   localStorage.setItem(SESSION_KEY, JSON.stringify({ ...SESSION, ...values }))

@@ -166,8 +166,24 @@ const isRecoveryOver = (error: unknown) =>
       error.code ?? '',
     ))
 
-/** Also closes the other sessions: someone else may have opened them. */
-export async function changePassword(client: SupabaseClient, password: string): Promise<Answer> {
+/**
+ * Only for the user of the recovery: another account may have replaced the session meanwhile.
+ *
+ * The server closes the other sessions itself when the password changes: someone else may have opened
+ * them. The second call only repeats it, so its failure changes nothing.
+ */
+export async function changePassword(
+  client: SupabaseClient,
+  password: string,
+  userId: string,
+): Promise<Answer> {
+  const { data, error: sessionError } = await client.auth.getSession()
+  // Already tried for half a minute: the request below would wait as long again.
+  if (isAuthError(sessionError) && sessionError.status === 0) return { result: 'network' }
+  // Without a session, the request below gives the reason.
+  if (data.session && data.session.user.id !== userId) {
+    return { result: 'unexpected', detail: 'another session' }
+  }
   const error = await ask(() => client.auth.updateUser({ password }))
   if (error) return isRecoveryOver(error) ? { result: 'invalid_link' } : readError(error)
   await ask(() => client.auth.signOut({ scope: 'others' }))

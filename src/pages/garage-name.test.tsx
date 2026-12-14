@@ -3,7 +3,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { reportError } from '@/lib/monitoring'
 import { redactPath } from '@/lib/monitoring/redact'
-import { openSession, profileRequests, SESSION_KEY, startAuthServer } from '@/test/auth-server'
+import {
+  openSession,
+  profileRequests,
+  replaceSession,
+  SESSION_KEY,
+  startAuthServer,
+} from '@/test/auth-server'
 import { findTitle, open } from '@/test/open'
 
 vi.mock(import('@/lib/monitoring'), async (original) => ({
@@ -212,6 +218,46 @@ test('another user is checked again', async () => {
   fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'ten characters' } })
   fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
   expect(await findTitle(TITLE)).toBeVisible()
+})
+
+test('an account that replaces another one is checked again', async () => {
+  open('/vehicules')
+  await findTitle(TITLE)
+  server.setGarage('Garage Test')
+  await act(() => replaceSession(server, 'other-user'))
+
+  expect(await findTitle('Nouveau véhicule')).toBeVisible()
+  expect(saves()).toEqual([])
+})
+
+test('a late save does not count for the account that replaced the first one', async () => {
+  open(ADDRESS)
+  await findTitle(TITLE)
+  const answerSave = server.holdNextSave()
+  fireEvent.change(field(), { target: { value: 'Garage Test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
+  await vi.waitFor(() => expect(saves()).toHaveLength(1))
+  await act(() => replaceSession(server, 'other-user'))
+  await vi.waitFor(() => expect(field()).toHaveValue(''))
+
+  await act(async () => {
+    answerSave()
+    await Promise.resolve()
+  })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(await findTitle(TITLE)).toBeVisible()
+})
+
+test('a name is only saved for the account that the page asked', async () => {
+  open(ADDRESS)
+  await findTitle(TITLE)
+  // Written by another tab, whose message has not arrived yet.
+  openSession({ user: { id: 'other-user', aud: 'authenticated', email: 'other@example.test' } })
+  fireEvent.change(field(), { target: { value: 'Garage Test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
+
+  await vi.waitFor(() => expect(saves()).toHaveLength(1))
+  expect(saves()[0]?.query.get('user_id')).toBe('eq.fictitious-user')
 })
 
 test('the reports keep the address of the page', () => {

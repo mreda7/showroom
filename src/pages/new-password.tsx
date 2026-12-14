@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { changePassword, openRecovery } from '@/lib/account'
 import { checkPassword, PASSWORD_HINT } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
-import { useSession } from '@/lib/session'
+import { useSession, useUserId } from '@/lib/session'
 import { closeSession } from '@/lib/stored-session'
 import { supabase } from '@/lib/supabase'
 import { useEmailLink } from '@/lib/use-email-link'
@@ -18,6 +18,7 @@ import { useInvalidFocus } from '@/lib/use-invalid-focus'
 
 export function NewPasswordPage() {
   const session = useSession()
+  const userId = useUserId() ?? ''
   const { status, error, open } = useEmailLink('recovery', (token) => openRecovery(supabase, token))
   const [wasRecovering, setWasRecovering] = useState(false)
   const [cancelled, setCancelled] = useState(false)
@@ -40,6 +41,8 @@ export function NewPasswordPage() {
   if (session === 'recovering') {
     return (
       <NewPasswordForm
+        key={userId}
+        userId={userId}
         onCancel={() => {
           setCancelled(true)
           void closeSession()
@@ -67,7 +70,7 @@ interface Errors {
 }
 
 /** The page changes by itself once the recovery is over. */
-function NewPasswordForm({ onCancel }: { onCancel: () => void }) {
+function NewPasswordForm({ userId, onCancel }: { userId: string; onCancel: () => void }) {
   const [errors, setErrors] = useState<Errors>({})
   const form = useInvalidFocus(errors)
   const [pending, setPending] = useState(false)
@@ -81,7 +84,7 @@ function NewPasswordForm({ onCancel }: { onCancel: () => void }) {
     if (invalid) return
 
     setPending(true)
-    const answer = await changePassword(supabase, password)
+    const answer = await changePassword(supabase, password, userId)
     // The server does not accept this recovery any more: another link is needed.
     if (answer.result === 'invalid_link') await closeSession()
     setPending(false)

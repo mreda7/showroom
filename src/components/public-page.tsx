@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { Zap } from 'lucide-react'
-import { useNavigationType } from 'react-router'
+import { useLocation } from 'react-router'
 
 import { Page } from '@/components/page'
+import { FirstLocationContext } from '@/lib/session'
 
 interface PublicPageProps {
   title: string
@@ -17,7 +18,8 @@ export function PublicPage({ className, ...page }: PublicPageProps) {
   const { title } = page
   const heading = useRef<HTMLHeadingElement>(null)
   // The browser already announces the page that it loads.
-  const announced = useRef(useNavigationType() === 'POP' ? title : undefined)
+  const isFirst = useLocation() === useContext(FirstLocationContext)
+  const announced = useRef(isFirst ? title : undefined)
 
   useLayoutEffect(() => {
     if (announced.current === title) return

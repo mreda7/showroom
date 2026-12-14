@@ -183,6 +183,10 @@ application, and a cancellation returns to the form with "Connexion avec Google 
   next run stops, because the history of the database and the files differ.
 - All pull requests share one preview database. While two of them add different migrations, the second
   run stops and changes nothing: merge the first one, update the branch of the second, run it again.
+- **Before a rollback of the application**, look at the pages that the emails open (`/confirmation` and
+  `/nouveau-mot-de-passe`). An older deployment without them breaks every link already sent, and the new
+  ones as long as the templates of step 4 are in place. Roll back to a deployment that has these pages,
+  or fix forward. If it is too late, restore them, then let users ask for a new link.
 - A pull request that is closed without a merge leaves its migrations in the preview database. Remove
   them there by hand before the next run: `supabase migration repair`, after undoing the changes.
 

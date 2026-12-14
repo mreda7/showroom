@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
   openSession,
   refusal,
+  replaceSession,
   requests,
   SESSION_KEY,
   signOuts,
@@ -101,6 +102,31 @@ test.each(['/', '/vehicules', '/connexion', '/verifier-email', '/confirmation', 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   },
 )
+
+test('the form leaves when another account replaces the recovery', async () => {
+  const router = await openForm()
+  fireEvent.change(password(), { target: { value: PASSWORD } })
+  await act(() => replaceSession(server, 'other-user'))
+
+  expect(await findTitle('Nouveau véhicule')).toBeVisible()
+  expect(router.state.location.pathname).toBe('/vehicules/nouveau')
+  expect(requests).toEqual([])
+
+  cleanup()
+  open('/vehicules')
+  expect(await findTitle('Mes véhicules')).toBeVisible()
+})
+
+test('the password of another account never changes, even before the page knows', async () => {
+  await openForm()
+  // Written by another tab, whose message has not arrived yet.
+  openSession({ user: { id: 'other-user', aud: 'authenticated', email: 'other@example.test' } })
+  save()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue. Réessayez.')
+  expect(requests).toEqual([])
+  expect(localStorage.getItem(SESSION_KEY)).toContain('other-user')
+})
 
 test('"Annuler" signs out, and the recovery is over', async () => {
   const router = await openForm()
