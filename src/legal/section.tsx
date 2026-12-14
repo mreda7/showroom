@@ -14,7 +14,7 @@ export function ExternalLink({ href, children }: { href: string; children: React
   return (
     <a
       href={href}
-      className="rounded-sm break-words underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="rounded-sm break-words underline underline-offset-4 outline-none hover:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
     >
       {children}
     </a>

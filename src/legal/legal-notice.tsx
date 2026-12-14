@@ -6,7 +6,7 @@ export const LEGAL_NOTICE_DATE = '14 décembre 2026'
 
 const describe = ({ name, status }: Publisher) =>
   status.kind === 'company'
-    ? `${name}, ${status.form} au capital de ${status.capital}`
+    ? `${name}, ${status.form} au capital de ${status.capital.replaceAll(' ', '\u00a0')}`
     : `${name}, entrepreneur individuel (EI)`
 
 /** Required facts: https://entreprendre.service-public.gouv.fr/vosdroits/F37351 (2026-12-14). */

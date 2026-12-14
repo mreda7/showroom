@@ -115,7 +115,9 @@ export function LoginPage() {
       <TextLink to="/inscription" className="mt-0">
         Pas encore de compte ? Créer mon garage
       </TextLink>
-      {isGoogleOffered && <LegalInvitation />}
+      {isGoogleOffered && (
+        <LegalInvitation reason="Avec Google, la première connexion crée un compte." />
+      )}
     </PublicPage>
   )
 }

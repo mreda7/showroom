@@ -7,7 +7,8 @@ export const PRIVACY_DATE = '14 décembre 2026'
 /**
  * Describes what the application does today: change it in the same pull request as a new use of
  * personal data. Longest retention of each service, checked on 2026-12-14:
- * https://supabase.com/docs/guides/platform/backups, https://vercel.com/docs/logs/runtime and
+ * https://supabase.com/docs/guides/platform/backups,
+ * https://supabase.com/docs/guides/telemetry/logs, https://vercel.com/docs/logs/runtime and
  * https://docs.sentry.io/security-legal-pii/security/data-retention-periods/.
  */
 export function Privacy({ publisher }: { publisher: Publisher }) {
@@ -30,7 +31,10 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
             Connexion avec Google, si vous la choisissez : adresse email, nom, photo de profil et
             identifiant Google, transmis par Google.
           </li>
-          <li>Données techniques : adresse IP, navigateur, date et page demandée.</li>
+          <li>
+            Données techniques, même sans compte : adresse IP, navigateur, date et page demandée.
+            L’adresse IP et le navigateur sont aussi liés à chaque session ouverte.
+          </li>
           <li>
             Rapports d’erreur et temps de chargement, filtrés pour retirer les emails, les
             identifiants et les paramètres des adresses.
@@ -89,7 +93,8 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           .
         </p>
         <p>
-          Vous pouvez demander une copie des garanties de transfert à l’adresse email ci-dessus.
+          Vous pouvez demander une copie des garanties de transfert à{' '}
+          <EmailLink email={publisher.email} />.
         </p>
       </Section>
       <Section title="Durée de conservation">
@@ -98,7 +103,15 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
             Compte et garage : tant que le compte existe, puis suppression dans le mois qui suit
             votre demande.
           </li>
-          <li>Sauvegardes de la base de données : 30 jours au plus.</li>
+          <li>
+            Sauvegardes de la base de données : 30 jours au plus. Une donnée supprimée disparaît
+            donc des sauvegardes 30 jours plus tard au plus.
+          </li>
+          <li>
+            Adresse IP et navigateur d’une session : avec la session, et au plus tard avec le
+            compte.
+          </li>
+          <li>Journaux techniques de la base de données et des comptes : 90 jours au plus.</li>
           <li>Journaux d’exécution de l’hébergeur : 30 jours au plus.</li>
           <li>Rapports d’erreur : 90 jours au plus.</li>
           <li>Temps de chargement : 90 jours, puis un échantillon pendant 13 mois au plus.</li>
@@ -109,8 +122,9 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           L’application n’utilise ni cookie publicitaire, ni mesure d’audience. Elle enregistre
           seulement, dans votre navigateur, ce qui est nécessaire à son fonctionnement : votre
           session, jusqu’à la déconnexion, l’état d’une connexion ou d’un changement de mot de passe
-          en cours, et les fichiers de l’application pour l’ouvrir sans réseau. Ce stockage ne
-          demande pas de consentement.
+          en cours, la position de défilement des pages, jusqu’à la fermeture de l’onglet, et les
+          fichiers de l’application pour l’ouvrir sans réseau. Ce stockage ne demande pas de
+          consentement.
         </p>
       </Section>
       <Section title="Vos droits">

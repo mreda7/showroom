@@ -27,7 +27,7 @@ export const PROCESSORS: Processor[] = [
     name: 'Supabase',
     company: 'Supabase Pte. Ltd., Singapour',
     role: 'Base de données, comptes et envoi des emails du compte.',
-    data: 'Données du compte et du garage, données de connexion.',
+    data: 'Données du compte et du garage. Adresse IP et données techniques de chaque requête, même sans compte.',
     location:
       'Base de données et sauvegardes dans l’Union européenne. Les journaux techniques et le support peuvent être traités ailleurs.',
     transfer: 'Clauses contractuelles types de la Commission européenne.',
@@ -45,7 +45,7 @@ export const PROCESSORS: Processor[] = [
     name: 'Sentry',
     company: 'Functional Software, Inc., États-Unis',
     role: 'Détection des erreurs et mesure des temps de chargement.',
-    data: 'Rapports techniques sans nom, email ni identifiant de compte. L’adresse IP sert à la transmission et n’est pas ajoutée au rapport.',
+    data: 'Rapports techniques, filtrés pour retirer les emails et les identifiants. L’adresse IP sert à la transmission et n’est pas ajoutée au rapport.',
     location: 'Rapports stockés à Francfort, en Allemagne.',
     transfer:
       'Pour un accès depuis les États-Unis : cadre de protection des données UE–États-Unis, ou clauses contractuelles types de la Commission européenne.',

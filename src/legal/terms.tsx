@@ -10,8 +10,8 @@ export function Terms({ publisher }: { publisher: Publisher }) {
       <Section title="1. Objet">
         <p>
           Ces conditions fixent les règles d’utilisation de ShowroomFlash, une application destinée
-          aux professionnels de la vente de véhicules. Elle est éditée par {publisher.name}, «
-          l’éditeur », présenté dans les mentions légales.
+          aux professionnels de la vente de véhicules. Elle est éditée par {publisher.name},
+          «&nbsp;l’éditeur&nbsp;», présenté dans les mentions légales.
         </p>
         <p>
           En créant un compte, vous acceptez ces conditions au nom du garage que vous représentez,
