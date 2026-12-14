@@ -1,6 +1,7 @@
 import { Client } from 'pg'
 import type { TestProject } from 'vitest/node'
 
+import { waitForEmailTemplates } from './email-templates'
 import { type LocalStack, readSupabaseStatus, resolveLocalStack } from './stack'
 import { sweepTestData } from './sweep'
 
@@ -36,6 +37,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     )
     if (!rows[0]?.locked) throw new Error('Another integration run is using the local stack.')
     await sweepTestData(db)
+    await waitForEmailTemplates(stack)
   } catch (error) {
     await db.end()
     throw error

@@ -8,6 +8,7 @@ const URL = 'http://127.0.0.1:4173'
 /** Runs on the production build: the service worker does not exist in development. */
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/support/global-setup.ts',
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // The report is public: without this, it holds the name and the email of the commit author.
