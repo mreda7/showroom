@@ -27,6 +27,9 @@ const PUBLIC = [
   '/connexion',
   '/mot-de-passe-oublie',
   '/nouveau-mot-de-passe',
+  '/conditions',
+  '/confidentialite',
+  '/mentions-legales',
   '*',
 ]
 
