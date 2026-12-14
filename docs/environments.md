@@ -180,23 +180,11 @@ application, and a cancellation returns to the form with "Connexion avec Google 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
 `supabase/migrations/`. It does nothing for a fork. A failure makes it red.
 
-- **Never edit, rename or delete a migration that is on `main`.** Add a new one. Otherwise the next run
-  stops, because the history of the database and the files differ. Before the merge, a migration
-  already tried on preview may change, but give it a new date too: the run only compares the dates in
-  front of the names.
-- **To try a pull request on preview**, approve its run: **Review deployments**, on the pull request. Look
-  at the changes first, because the run gives the preview secrets to this code. Without an approval,
-  nothing happens, and the merge does not wait for it. Nothing appears when no migration changes.
-- All pull requests share one preview database, which follows the last approved run: approve one at a
-  time. If the database holds migrations that the pull request does not have, or more recent ones, the
-  run **empties it first, test accounts included**. Otherwise it only adds the new migrations.
-- **If preview looks wrong**, use **Re-run all jobs** on the latest run of the pull request, and approve
-  it: a run started again always empties the database first. It happens when a new commit stopped a
-  run in the middle, or when two stories gave the same date to different migrations.
-- If a pull request no longer has any migration, reject the run that still waits for an approval: no new
-  run replaces it.
-- A new migration must be more recent than those of `main`, or production refuses it after the merge. CI
-  checks it on a pull request to `main`: rename the file with the current date and time.
+- **Never change a migration that is on `main`.** Add a new one, with the current date and time.
+- **To try a pull request on preview**, read its changes, then approve its run (**Review deployments**).
+  The merge does not wait for it. Approve one pull request at a time: they share one database.
+- Switching to another pull request empties preview, test accounts included. If preview looks wrong,
+  **Re-run all jobs** also starts from an empty database.
 - **Before a rollback of the application**, look at the pages that the emails open (`/confirmation` and
   `/nouveau-mot-de-passe`). An older deployment without them breaks every link already sent, and the new
   ones as long as the templates of step 4 are in place. Roll back to a deployment that has these pages,
