@@ -19,7 +19,26 @@ export interface Publisher {
 }
 
 /**
- * While it is `null`, each document shows only that it is not published. Filling it publishes the
- * three texts, so a human reads them first. Everything here is public.
+ * The real facts. While it is `null`, each document of production shows only that it is not published.
+ * Filling it publishes the three texts, so a human reads them first. Everything here is public.
  */
-export const PUBLISHER: Publisher | null = null
+function readRealPublisher(): Publisher | null {
+  return null
+}
+
+/** Shows the texts outside production. The domain and the phone numbers are reserved for fiction. */
+const FICTITIOUS: Publisher = {
+  name: 'Société Fictive (exemple)',
+  status: { kind: 'company', form: 'SAS', capital: '1 000 €' },
+  address: '1 rue de l’Exemple, 75000 Paris',
+  registration: 'RCS Paris 000 000 000',
+  vatNumber: 'FR00 000000000',
+  email: 'contact@exemple.test',
+  phone: '01 99 00 00 00',
+  director: 'Camille Exemple',
+  hostPhone: '01 99 00 00 01',
+}
+
+/** A deployed build fails when `VITE_APP_ENV` is not its environment (`tooling/environments.ts`). */
+export const PUBLISHER: Publisher | null =
+  readRealPublisher() ?? (import.meta.env.VITE_APP_ENV === 'production' ? null : FICTITIOUS)
