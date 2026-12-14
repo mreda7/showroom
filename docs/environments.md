@@ -24,8 +24,9 @@ Create two projects in an EU region, one for preview and one for production. The
 | Site URL      | The Vercel address of a branch that stays                | The exact production address            |
 | Redirect URLs | `https://<vercel project>-*-<vercel team>.vercel.app/**` | Exact HTTPS addresses, without wildcard |
 
-The emails lead to `/confirmation` and `/nouveau-mot-de-passe`. In production, the exact list is
-`https://<production address>/confirmation` and `https://<production address>/nouveau-mot-de-passe`.
+The emails lead to `/confirmation` and `/nouveau-mot-de-passe`, and Google to the form where the user
+started. In production, the exact list is `https://<production address>` followed by `/confirmation`,
+`/nouveau-mot-de-passe`, `/connexion` and `/inscription`.
 
 Production never lists `localhost`, nor a `vercel.app` address other than its own. An address that is
 not listed is replaced by the site URL.
@@ -39,6 +40,7 @@ not listed is replaced by the site URL.
 | Phone provider, Confirm phone   | On    | Otherwise the server tells a visitor that an address already has an account      |
 | Phone provider                  | Off   | Not used. Set **Confirm phone** first: it may be hidden once the provider is off |
 | Anonymous sign-ins              | Off   | Not used                                                                         |
+| Manual linking                  | Off   | Not used                                                                         |
 | Email provider, password length | 10    | The same minimum as the form                                                     |
 | Secure password change          | On    | A session older than a day cannot change the password                            |
 
@@ -147,6 +149,30 @@ The hook does not run for a user created by an administrator, in the dashboard o
 
 A trigger, active without any setting, refuses a change of address to these domains. The auth server
 sends its email before the trigger runs: the new address may receive a link, which does not work.
+
+### 7. Google sign-in
+
+Until this section is done, the provider is off and the application hides the button: it reads the
+public settings of the project, so no release is needed. **In production, turn it on only once the
+legal pages hold their final texts**: it lets anyone in.
+
+Use two Google clients, one for preview and one for production. For each one, in the
+[Google Cloud console](https://console.cloud.google.com/auth/overview), whose names may change:
+
+1. In **Google Auth Platform**, fill in **Branding** and choose the **External** audience. In **Data
+   Access**, keep only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`.
+2. For preview, keep the status **Testing** and list the testers. For production, publish the app.
+3. In **Clients**, create an OAuth client of type **Web application**. Its only authorized redirect URI
+   is the address of the Supabase project of that environment, not of the application:
+   `https://<project ref>.supabase.co/auth/v1/callback`.
+4. In the same Supabase project, **Authentication → Sign In / Providers → Google**, paste the client ID
+   and the client secret, then enable the provider. Leave **Skip nonce checks** and **Allow users
+   without an email** off.
+
+The client secret is only in Supabase: never in a `VITE_*` variable, in this repository or in GitHub.
+
+Check it on a phone, in preview: a first sign-in asks for the name of the garage, a later one opens the
+application, and a cancellation returns to the form with "Connexion avec Google annulée."
 
 ## Migrations
 

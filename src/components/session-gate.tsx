@@ -1,16 +1,19 @@
 import { Navigate, Outlet, useLocation, useMatches } from 'react-router'
 
 import { Loading } from '@/components/loading'
-import { PUBLIC, useSession } from '@/lib/session'
+import { MarkNamedContext, PUBLIC, useSession } from '@/lib/session'
+import { useGarage } from '@/lib/use-garage'
 
 const NEW_PASSWORD = '/nouveau-mot-de-passe'
+const GARAGE_NAME = '/nom-du-garage'
 
 /**
- * Around every page: a route without `handle: PUBLIC` needs a session, and an unfinished recovery
- * only shows the new password form. For comfort only: row level security protects the data.
+ * Around every page: a route without `handle: PUBLIC` needs a session and the name of the garage, and
+ * an unfinished recovery only shows the new password form. For comfort only: row level security protects the data.
  */
 export function SessionGate() {
   const session = useSession()
+  const { garage, markNamed } = useGarage(session === 'signed in')
   const { pathname } = useLocation()
   const isPublic = useMatches().at(-1)?.handle === PUBLIC
 
@@ -19,5 +22,17 @@ export function SessionGate() {
   }
   if (isPublic) return <Outlet />
   if (session === 'loading') return <Loading />
-  return session === 'signed out' ? <Navigate to="/connexion" replace /> : <Outlet />
+  if (session === 'signed out') return <Navigate to="/connexion" replace />
+  if (session === 'signed in' && garage === 'checking') return <Loading />
+  if (garage === 'missing' && pathname !== GARAGE_NAME) {
+    return <Navigate to={GARAGE_NAME} replace />
+  }
+  if (garage === 'named' && pathname === GARAGE_NAME) {
+    return <Navigate to="/vehicules/nouveau" replace />
+  }
+  return (
+    <MarkNamedContext value={markNamed}>
+      <Outlet />
+    </MarkNamedContext>
+  )
 }

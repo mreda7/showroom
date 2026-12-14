@@ -16,6 +16,9 @@ export const supabase = createClient(url, key, {
   auth: { flowType: 'pkce', storageKey: SESSION_KEY },
 })
 
+/** Public: which ways to sign in the project offers. */
+export const readAuthSettings = () => fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+
 /**
  * Only confirms an address. The server answers with a session, which must not become the one of the
  * application: this client keeps nothing in the browser.
