@@ -11,6 +11,7 @@ import { ErrorPage } from '@/pages/error'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { GarageNamePage } from '@/pages/garage-name'
 import { HomePage } from '@/pages/home'
+import { LegalNoticePage, PrivacyPage, TermsPage } from '@/pages/legal'
 import { LoginPage } from '@/pages/login'
 import { NewPasswordPage } from '@/pages/new-password'
 import { NewVehiclePage } from '@/pages/new-vehicle'
@@ -63,6 +64,9 @@ export const routes: RouteObject[] = [
             ),
           },
           { path: '/nouveau-mot-de-passe', handle: PUBLIC, element: <NewPasswordPage /> },
+          { path: '/conditions', handle: PUBLIC, element: <TermsPage /> },
+          { path: '/confidentialite', handle: PUBLIC, element: <PrivacyPage /> },
+          { path: '/mentions-legales', handle: PUBLIC, element: <LegalNoticePage /> },
           { path: '/nom-du-garage', element: <GarageNamePage /> },
         ],
       },

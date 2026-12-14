@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 
 import { EmailField, Field } from '@/components/field'
 import { GoogleButton } from '@/components/google-button'
+import { LegalInvitation } from '@/components/legal-links'
 import { PublicPage } from '@/components/public-page'
 import { RequestButton } from '@/components/request-button'
 import { TextLink } from '@/components/text-link'
@@ -110,6 +111,7 @@ export function SignUpPage() {
         disabled={pending}
       />
       <TextLink to="/connexion">Déjà inscrit ? Se connecter</TextLink>
+      <LegalInvitation />
     </PublicPage>
   )
 }

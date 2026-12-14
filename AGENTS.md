@@ -12,22 +12,23 @@ Machine settings: `agentic.config.json`.
 
 ## Map
 
-| Path                  | What                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------- |
-| `src/`                | The application. `@/` is an alias of this directory.                                  |
-| `src/routes.tsx`      | Every route: it needs a session, unless `handle: PUBLIC`. Pages are in `src/pages/`.  |
-| `src/index.css`       | Design tokens: colors, fonts, radii. The only file with raw colors in `src/`.         |
-| `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.             |
-| `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                          |
-| `src/lib/supabase.ts` | Browser Supabase client.                                                              |
-| `src/lib/account.ts`  | Calls to the auth server (Google: `google.ts`). Never reveals if an account exists.   |
-| `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser. |
-| `supabase/`           | Configuration of the local stack, `migrations/` and `templates/` of the emails.       |
-| `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.         |
-| `e2e/`                | Playwright tests, on the production build. `acceptance/` is locked.                   |
-| `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.    |
-| `vercel.json`         | Build, fallback to `index.html`, and security headers (CSP) of the deployed app.      |
-| `.github/workflows/`  | `ci.yml`, `database.yml` (hosted migrations) and `agentic-pr-checks.yml` (copied).    |
+| Path                  | What                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| `src/`                | The application. `@/` is an alias of this directory.                                   |
+| `src/routes.tsx`      | Every route: it needs a session, unless `handle: PUBLIC`. Pages are in `src/pages/`.   |
+| `src/index.css`       | Design tokens: colors, fonts, radii. The only file with raw colors in `src/`.          |
+| `src/components/ui/`  | Shadcn output. Add one with `pnpm dlx shadcn@latest add`, then format it.              |
+| `src/legal/`          | Texts of the legal pages, hidden while `publisher.ts` is empty. Update with data uses. |
+| `src/test/`           | Test setup. Unit tests live next to the code (`*.test.tsx`).                           |
+| `src/lib/supabase.ts` | Browser Supabase client.                                                               |
+| `src/lib/account.ts`  | Calls to the auth server (Google: `google.ts`). Never reveals if an account exists.    |
+| `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser.  |
+| `supabase/`           | Configuration of the local stack, `migrations/` and `templates/` of the emails.        |
+| `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.          |
+| `e2e/`                | Playwright tests, on the production build. `acceptance/` is locked.                    |
+| `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.     |
+| `vercel.json`         | Build, fallback to `index.html`, and security headers (CSP) of the deployed app.       |
+| `.github/workflows/`  | `ci.yml`, `database.yml` (hosted migrations) and `agentic-pr-checks.yml` (copied).     |
 
 ## Commands
 

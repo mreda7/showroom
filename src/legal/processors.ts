@@ -1,0 +1,53 @@
+/** Host of the application, as https://vercel.com/legal/privacy-notice names it (2026-12-14). */
+export const HOST = {
+  address: 'Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis',
+  email: 'privacy@vercel.com',
+}
+
+interface Processor {
+  name: string
+  company: string
+  role: string
+  data: string
+  location: string
+  transfer: string
+}
+
+/**
+ * Services that receive personal data for the publisher. A new service is added here before it
+ * receives any. Checked on 2026-12-14 against `vercel.json`, `docs/environments.md` and:
+ * - Supabase: https://supabase.com/terms (company), https://supabase.com/legal/dpa (region 6.1,
+ *   transfers 12.1);
+ * - Vercel: https://vercel.com/legal/dpa.md, https://vercel.com/legal/privacy-notice;
+ * - Sentry: https://sentry.io/legal/dpa/,
+ *   https://docs.sentry.io/organization/data-storage-location/.
+ */
+export const PROCESSORS: Processor[] = [
+  {
+    name: 'Supabase',
+    company: 'Supabase Pte. Ltd., Singapour',
+    role: 'Base de données, comptes et envoi des emails du compte.',
+    data: 'Données du compte et du garage, données de connexion.',
+    location:
+      'Base de données et sauvegardes dans l’Union européenne. Les journaux techniques et le support peuvent être traités ailleurs.',
+    transfer: 'Clauses contractuelles types de la Commission européenne.',
+  },
+  {
+    name: 'Vercel',
+    company: 'Vercel Inc., États-Unis',
+    role: 'Hébergement et diffusion de l’application.',
+    data: 'Adresse IP et données techniques de la requête.',
+    location: 'États-Unis et serveurs de diffusion dans le monde.',
+    transfer:
+      'Cadre de protection des données UE–États-Unis et clauses contractuelles types de la Commission européenne.',
+  },
+  {
+    name: 'Sentry',
+    company: 'Functional Software, Inc., États-Unis',
+    role: 'Détection des erreurs et mesure des temps de chargement.',
+    data: 'Rapports techniques sans nom, email ni identifiant de compte. L’adresse IP sert à la transmission et n’est pas ajoutée au rapport.',
+    location: 'Rapports stockés à Francfort, en Allemagne.',
+    transfer:
+      'Pour un accès depuis les États-Unis : cadre de protection des données UE–États-Unis, ou clauses contractuelles types de la Commission européenne.',
+  },
+]

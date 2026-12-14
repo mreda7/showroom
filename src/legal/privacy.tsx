@@ -1,0 +1,140 @@
+import { PROCESSORS } from '@/legal/processors'
+import type { Publisher } from '@/legal/publisher'
+import { EmailLink, ExternalLink, Section } from '@/legal/section'
+
+export const PRIVACY_DATE = '14 décembre 2026'
+
+/**
+ * Describes what the application does today: change it in the same pull request as a new use of
+ * personal data. Longest retention of each service, checked on 2026-12-14:
+ * https://supabase.com/docs/guides/platform/backups, https://vercel.com/docs/logs/runtime and
+ * https://docs.sentry.io/security-legal-pii/security/data-retention-periods/.
+ */
+export function Privacy({ publisher }: { publisher: Publisher }) {
+  return (
+    <>
+      <Section title="Responsable du traitement">
+        <p>
+          {publisher.name}, {publisher.address}, décide de l’utilisation de vos données dans
+          ShowroomFlash. Pour toute question : <EmailLink email={publisher.email} />.
+        </p>
+      </Section>
+      <Section title="Données utilisées">
+        <ul>
+          <li>
+            Compte : adresse email, mot de passe (conservé sous forme chiffrée irréversible), dates
+            de création et de connexion.
+          </li>
+          <li>Garage : nom du garage.</li>
+          <li>
+            Connexion avec Google, si vous la choisissez : adresse email, nom, photo de profil et
+            identifiant Google, transmis par Google.
+          </li>
+          <li>Données techniques : adresse IP, navigateur, date et page demandée.</li>
+          <li>
+            Rapports d’erreur et temps de chargement, filtrés pour retirer les emails, les
+            identifiants et les paramètres des adresses.
+          </li>
+        </ul>
+        <p>
+          L’adresse email et un mot de passe, ou un compte Google, sont nécessaires pour créer un
+          compte, comme le nom du garage. Sans eux, le service ne peut pas être fourni.
+        </p>
+      </Section>
+      <Section title="Pourquoi, et sur quelle base">
+        <ul>
+          <li>
+            Créer votre compte, vous connecter et vous envoyer les emails du compte : exécution du
+            contrat, c’est-à-dire des conditions d’utilisation.
+          </li>
+          <li>
+            Protéger le service contre les abus, dont les adresses email jetables : intérêt légitime
+            à assurer la sécurité.
+          </li>
+          <li>
+            Corriger les erreurs et mesurer les temps de chargement : intérêt légitime à fournir un
+            service fiable.
+          </li>
+          <li>Répondre à vos demandes sur vos droits : obligation légale.</li>
+        </ul>
+        <p>
+          Vos données ne sont ni vendues, ni utilisées pour de la publicité. Aucune décision
+          produisant un effet juridique n’est prise de façon entièrement automatisée.
+        </p>
+      </Section>
+      <Section title="Sous-traitants et localisation">
+        <p>
+          L’éditeur accède aux données dont il a besoin pour gérer le service. Ces sociétés les
+          traitent pour son compte :
+        </p>
+        <ul aria-label="Sous-traitants" className="space-y-3">
+          {PROCESSORS.map(({ name, company, role, data, location, transfer }) => (
+            <li key={name} className="space-y-1 rounded-xl border bg-raised p-4">
+              <h3 className="text-base">{name}</h3>
+              <p>{company}</p>
+              <p>Rôle : {role}</p>
+              <p>Données : {data}</p>
+              <p>Localisation : {location}</p>
+              <p>Transfert hors de l’Union européenne : {transfer}</p>
+            </li>
+          ))}
+        </ul>
+        <p>
+          Si vous choisissez la connexion avec Google, Google Ireland Limited (Gordon House, Barrow
+          Street, Dublin 4, Irlande) traite aussi vos données, sous sa propre responsabilité et
+          selon{' '}
+          <ExternalLink href="https://policies.google.com/privacy?hl=fr">
+            ses règles de confidentialité
+          </ExternalLink>
+          .
+        </p>
+        <p>
+          Vous pouvez demander une copie des garanties de transfert à l’adresse email ci-dessus.
+        </p>
+      </Section>
+      <Section title="Durée de conservation">
+        <ul>
+          <li>
+            Compte et garage : tant que le compte existe, puis suppression dans le mois qui suit
+            votre demande.
+          </li>
+          <li>Sauvegardes de la base de données : 30 jours au plus.</li>
+          <li>Journaux d’exécution de l’hébergeur : 30 jours au plus.</li>
+          <li>Rapports d’erreur : 90 jours au plus.</li>
+          <li>Temps de chargement : 90 jours, puis un échantillon pendant 13 mois au plus.</li>
+        </ul>
+      </Section>
+      <Section title="Stockage sur votre appareil">
+        <p>
+          L’application n’utilise ni cookie publicitaire, ni mesure d’audience. Elle enregistre
+          seulement, dans votre navigateur, ce qui est nécessaire à son fonctionnement : votre
+          session, jusqu’à la déconnexion, l’état d’une connexion ou d’un changement de mot de passe
+          en cours, et les fichiers de l’application pour l’ouvrir sans réseau. Ce stockage ne
+          demande pas de consentement.
+        </p>
+      </Section>
+      <Section title="Vos droits">
+        <p>
+          Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la
+          limitation de leur traitement et leur portabilité. Vous pouvez vous opposer aux
+          traitements fondés sur l’intérêt légitime, et donner des directives sur vos données après
+          votre décès.
+        </p>
+        <p>
+          Écrivez à <EmailLink email={publisher.email} />. La réponse arrive dans un délai d’un
+          mois, que la loi permet de prolonger pour une demande complexe.
+        </p>
+        <p>
+          Vous pouvez aussi adresser une plainte à la CNIL :{' '}
+          <ExternalLink href="https://www.cnil.fr/fr/plaintes">cnil.fr/fr/plaintes</ExternalLink>.
+        </p>
+      </Section>
+      <Section title="Modification">
+        <p>
+          Cette politique change avec le service. La date de la version figure en haut de la page,
+          et un changement important est annoncé par email.
+        </p>
+      </Section>
+    </>
+  )
+}
