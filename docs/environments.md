@@ -154,7 +154,7 @@ sends its email before the trigger runs: the new address may receive a link, whi
 
 Until this section is done, the provider is off and the application hides the button: it reads the
 public settings of the project, so no release is needed. **In production, turn it on only once the
-legal pages hold their final texts**: it lets anyone in.
+legal pages hold their final texts**, once `src/legal/publisher.ts` is filled: it lets anyone in.
 
 Use two Google clients, one for preview and one for production. For each one, in the
 [Google Cloud console](https://console.cloud.google.com/auth/overview), whose names may change:

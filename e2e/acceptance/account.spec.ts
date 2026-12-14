@@ -55,7 +55,7 @@ async function readAnswer(page: Page, { email }: Account) {
   }
 }
 
-test.describe.skip('the account of a garage', () => {
+test.describe('the account of a garage', () => {
   test('a dealer signs up, confirms the address, logs out, and recovers the password', async ({
     accounts,
     browser,

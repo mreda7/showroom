@@ -3,12 +3,14 @@ import { useLocation } from 'react-router'
 
 import { EmailField, Field } from '@/components/field'
 import { GoogleButton } from '@/components/google-button'
+import { LegalInvitation } from '@/components/legal-links'
 import { PublicPage } from '@/components/public-page'
 import { RequestButton } from '@/components/request-button'
 import { TextLink } from '@/components/text-link'
 import { logIn } from '@/lib/account'
 import { checkEmail } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
+import { usePublicContext } from '@/lib/public-context'
 import { supabase } from '@/lib/supabase'
 import { useGoogleReturn } from '@/lib/use-google-return'
 import { useInvalidFocus } from '@/lib/use-invalid-focus'
@@ -25,6 +27,7 @@ interface Errors {
 /** `GuestOnly` opens the application once the session exists. */
 export function LoginPage() {
   const state = useLocation().state as { confirmed?: boolean } | null
+  const { isGoogleOffered } = usePublicContext()
   const googleError = useGoogleReturn()
   const [errors, setErrors] = useState<Errors>({ form: googleError })
   const form = useInvalidFocus(errors)
@@ -112,6 +115,9 @@ export function LoginPage() {
       <TextLink to="/inscription" className="mt-0">
         Pas encore de compte ? Créer mon garage
       </TextLink>
+      {isGoogleOffered && (
+        <LegalInvitation reason="Avec Google, la première connexion crée un compte." />
+      )}
     </PublicPage>
   )
 }

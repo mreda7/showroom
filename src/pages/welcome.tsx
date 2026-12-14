@@ -1,6 +1,7 @@
 import { Camera, FileText, Sparkles, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { LegalLinks } from '@/components/legal-links'
 import { PublicPage } from '@/components/public-page'
 import { TextLink } from '@/components/text-link'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,7 @@ export function WelcomePage() {
           <Link to="/inscription">Commencer</Link>
         </Button>
         <TextLink to="/connexion">Déjà inscrit ? Se connecter</TextLink>
+        <LegalLinks />
       </div>
     </PublicPage>
   )

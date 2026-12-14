@@ -1,0 +1,175 @@
+import { screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import type { Publisher } from '@/legal/publisher'
+import { openSession, startAuthServer } from '@/test/auth-server'
+import { findTitle, open } from '@/test/open'
+
+const COMPANY: Publisher = {
+  name: 'Société Exemple',
+  status: { kind: 'company', form: 'SAS', capital: '1 000 €' },
+  address: '1 rue de l’Exemple, 75000 Paris',
+  registration: 'RCS Paris 000 000 000',
+  vatNumber: 'FR00000000000',
+  email: 'contact@exemple.test',
+  phone: '01 00 00 00 00',
+  director: 'Camille Exemple',
+  hostPhone: '+1 000 000 0000',
+}
+const SOLE_TRADER: Publisher = {
+  ...COMPANY,
+  name: 'Camille Exemple',
+  status: { kind: 'sole trader' },
+  registration: 'RNE 000 000 000',
+  vatNumber: null,
+  hostPhone: null,
+}
+
+const published = vi.hoisted((): { publisher: unknown } => ({ publisher: null }))
+vi.mock('@/legal/publisher', () => ({
+  get PUBLISHER() {
+    return published.publisher
+  },
+}))
+
+const DOCUMENTS = [
+  ['/conditions', 'Conditions d’utilisation'],
+  ['/confidentialite', 'Politique de confidentialité'],
+  ['/mentions-legales', 'Mentions légales'],
+] as const
+const MISSING = 'Ce document n’est pas encore publié.'
+const INVITATION = 'Consultez nos documents avant de créer votre compte :'
+
+let server: ReturnType<typeof startAuthServer>
+
+beforeEach(() => {
+  server = startAuthServer()
+  published.publisher = null
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+test.each(DOCUMENTS)('%s says that it is not published yet, and nothing else', async (...page) => {
+  const [address, title] = page
+  open(address)
+
+  expect(await findTitle(title)).toBeVisible()
+  expect(document.title).toBe(`${title} · ShowroomFlash`)
+  expect(screen.getByRole('main')).toHaveTextContent(
+    new RegExp(`^ShowroomFlash${title}${MISSING}Retour à l’accueil$`),
+  )
+  expect(screen.getByRole('link', { name: 'Retour à l’accueil' })).toHaveAttribute('href', '/')
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+})
+
+test.each(DOCUMENTS)('%s also opens for a signed-in user', async (address, title) => {
+  openSession()
+  const router = open(address)
+
+  expect(await findTitle(title)).toBeVisible()
+  expect(router.state.location.pathname).toBe(address)
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+})
+
+test.each(DOCUMENTS)('%s shows its text and its date once published', async (address, title) => {
+  published.publisher = COMPANY
+  open(address)
+
+  expect(await findTitle(title)).toBeVisible()
+  expect(screen.queryByText(MISSING)).not.toBeInTheDocument()
+  expect(screen.getByText(/^Version du \d{1,2}(er)? \p{L}+ \d{4}$/u)).toBeVisible()
+  expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(2)
+  expect(screen.getByRole('main')).toHaveTextContent(COMPANY.name)
+  expect(screen.getByRole('main')).toHaveTextContent(COMPANY.email)
+})
+
+test('the privacy notice lists each processor with its location', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  const list = screen.getByRole('list', { name: 'Sous-traitants' })
+  for (const [name, location] of [
+    ['Supabase', 'Union européenne'],
+    ['Vercel', 'États-Unis'],
+    ['Sentry', 'Allemagne'],
+  ] as const) {
+    const item = within(list).getByRole('heading', { name }).closest('li')
+    expect(item).toHaveTextContent(location)
+  }
+})
+
+test('the legal notice identifies a company', async () => {
+  published.publisher = COMPANY
+  open('/mentions-legales')
+  await findTitle('Mentions légales')
+
+  const main = screen.getByRole('main')
+  for (const fact of [
+    'Société Exemple',
+    'SAS au capital de 1 000 €',
+    COMPANY.address,
+    COMPANY.registration,
+    'FR00000000000',
+    COMPANY.phone,
+    COMPANY.director,
+    'Vercel Inc.',
+    '+1 000 000 0000',
+  ]) {
+    expect(main).toHaveTextContent(fact)
+  }
+})
+
+test('the legal notice identifies a sole trader, without the facts that do not apply', async () => {
+  published.publisher = SOLE_TRADER
+  open('/mentions-legales')
+  await findTitle('Mentions légales')
+
+  const main = screen.getByRole('main')
+  expect(main).toHaveTextContent('Camille Exemple, entrepreneur individuel (EI)')
+  expect(main).not.toHaveTextContent('capital')
+  expect(main).not.toHaveTextContent('TVA')
+  expect(main).not.toHaveTextContent('null')
+})
+
+const legalLinks = () =>
+  DOCUMENTS.map(([, title]) => screen.queryByRole('link', { name: new RegExp(`^${title}`) }))
+
+function expectNewTabs() {
+  expect(screen.getByText(INVITATION)).toBeVisible()
+  for (const [address, title] of DOCUMENTS) {
+    const link = screen.getByRole('link', { name: `${title} (nouvel onglet)` })
+    expect(link).toHaveAttribute('href', address)
+    expect(link).toHaveAttribute('target', '_blank')
+  }
+}
+
+test('the sign-up links the documents, in a new tab', async () => {
+  open('/inscription')
+  await findTitle('Créer mon garage')
+  expectNewTabs()
+})
+
+test('the login links the documents when Google may create an account', async () => {
+  server.offerGoogle()
+  open('/connexion')
+  await screen.findByRole('button', { name: 'Continuer avec Google' })
+  expectNewTabs()
+})
+
+test('the login without Google has no such links', async () => {
+  open('/connexion')
+  await findTitle('Connexion')
+  expect(screen.queryByText(INVITATION)).not.toBeInTheDocument()
+  expect(legalLinks()).toEqual([null, null, null])
+})
+
+test('the welcome page links the documents', async () => {
+  open('/')
+  await findTitle('Du parking au showroom en 2 minutes.')
+  expect(legalLinks().map((link) => link?.getAttribute('href'))).toEqual(
+    DOCUMENTS.map(([address]) => address),
+  )
+})
