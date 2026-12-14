@@ -1,12 +1,12 @@
 # Environments
 
-|             | Local                | Preview                                     | Production                                                     |
-| ----------- | -------------------- | ------------------------------------------- | -------------------------------------------------------------- |
-| Application | `pnpm dev`           | Vercel, one address for each pull request   | Vercel, from `main`                                            |
-| Database    | Local Supabase stack | The preview Supabase project, shared by all | The production Supabase project                                |
-| Migrations  | `pnpm db:reset`      | `database.yml`, on a pull request to `main` | `database.yml`, after the merge, once a human approves the run |
-| Emails      | Local mailbox        | Supabase's default service                  | Supabase's default service                                     |
-| Data        | Fictitious           | Fictitious only                             | Real                                                           |
+|             | Local                | Preview                                                                    | Production                                                     |
+| ----------- | -------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Application | `pnpm dev`           | Vercel, one address for each pull request                                  | Vercel, from `main`                                            |
+| Database    | Local Supabase stack | The preview Supabase project, shared by all                                | The production Supabase project                                |
+| Migrations  | `pnpm db:reset`      | `database.yml`, on a pull request to `main`, once a human approves the run | `database.yml`, after the merge, once a human approves the run |
+| Emails      | Local mailbox        | Supabase's default service                                                 | Supabase's default service                                     |
+| Data        | Fictitious           | Fictitious only                                                            | Real                                                           |
 
 This repository is public. This file holds names and steps, never a key, a password or a token.
 
@@ -104,11 +104,11 @@ Create the environments `preview` and `production`, each with its own secrets:
 | `SUPABASE_PROJECT_REF`  | Ref of the project of that environment |
 | `SUPABASE_DB_PASSWORD`  | Database password of the same project  |
 
-`production` accepts only the branch `main` and requires a reviewer.
+Both require a reviewer, and `production` accepts only the branch `main`.
 
-**The two access tokens are different, and each one reaches a single project.** Any branch of this
-repository can use the secrets of `preview`, before any review: a token with the full access of an
-account would open production too. In Supabase, **Account → Access Tokens**:
+**The two access tokens are different, and each one reaches a single project.** A run approved for
+`preview` gives its secrets to the code of a branch that nobody merged yet: a token with the full
+access of an account would open production too. In Supabase, **Account → Access Tokens**:
 
 1. Create one token for each project. Limit it to that project, with **Project settings**,
    **Connection pooling**, **API keys** and **API key secrets** in read only
@@ -180,17 +180,22 @@ application, and a cancellation returns to the form with "Connexion avec Google 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
 `supabase/migrations/`. It does nothing for a fork. A failure makes it red.
 
-- **Never edit or delete a migration that reached a hosted project.** Add a new one. Otherwise the
-  next run stops, because the history of the database and the files differ.
-- All pull requests share one preview database. While two of them add different migrations, the second
-  run stops and changes nothing: merge the first one, update the branch of the second, run it again.
+- **Never edit, rename or delete a migration that is on `main`.** Add a new one. Otherwise the next run
+  stops, because the history of the database and the files differ. Before the merge, a migration
+  already tried on preview may change, but rename it too: the run compares names, not contents.
+- **To try a pull request on preview**, approve its run: **Review deployments**, on the pull request. Look
+  at the changes first, because the run gives the preview secrets to this code. Without an approval,
+  nothing happens, and the merge does not wait for it. Nothing appears when no migration changes.
+- All pull requests share one preview database, which follows the last approved run: approve one at a
+  time. If the database holds migrations that the pull request does not have, or more recent ones, the
+  run **empties it first, test accounts included**. Otherwise it only adds the new migrations.
+- A new migration must be more recent than those of `main`, or production refuses it after the merge. CI
+  checks it on a pull request to `main`: rename the file with the current date and time.
 - **Before a rollback of the application**, look at the pages that the emails open (`/confirmation` and
   `/nouveau-mot-de-passe`). An older deployment without them breaks every link already sent, and the new
   ones as long as the templates of step 4 are in place. Roll back to a deployment that has these pages,
   or fix forward. If it is too late, restore them with `/verifier-email` and `/mot-de-passe-oublie`,
   where users ask for a new link.
-- A pull request that is closed without a merge leaves its migrations in the preview database. Remove
-  them there by hand before the next run: `supabase migration repair`, after undoing the changes.
 
 ### Update the list of disposable domains
 
