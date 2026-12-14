@@ -11,7 +11,9 @@ export interface PendingEmail {
 export interface PublicContext {
   pendingEmail: PendingEmail
   setPendingEmail: (email: PendingEmail) => void
+  /** Once the server answered. */
+  isGoogleOffered: boolean
 }
 
 /** For the pages inside `PublicLayout`. */
-export const usePendingEmail = () => useOutletContext<PublicContext>()
+export const usePublicContext = () => useOutletContext<PublicContext>()

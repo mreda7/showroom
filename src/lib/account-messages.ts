@@ -22,6 +22,6 @@ const MESSAGES: Record<Refusal, string> = {
 /** The message of a refusal, or nothing. Only an unexpected answer is reported. */
 export function explain({ result, detail }: Answer): string | undefined {
   if (result === 'accepted') return undefined
-  if (result === 'unexpected') reportError(new Error(`Unexpected auth answer: ${detail}`))
+  if (result === 'unexpected') reportError(new Error(`Unexpected answer: ${detail}`))
   return MESSAGES[result]
 }

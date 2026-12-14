@@ -85,6 +85,7 @@ const APP_WORDS = new Set([
   'garages',
   'inscription',
   'mot-de-passe-oublie',
+  'nom-du-garage',
   'nouveau',
   'nouveau-mot-de-passe',
   'photos',

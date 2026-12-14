@@ -4,11 +4,11 @@ import { EmailRequestForm } from '@/components/email-request-form'
 import { PublicPage } from '@/components/public-page'
 import { TextLink } from '@/components/text-link'
 import { resendConfirmation } from '@/lib/account'
-import { usePendingEmail } from '@/lib/pending-email'
+import { usePublicContext } from '@/lib/public-context'
 import { supabase } from '@/lib/supabase'
 
 export function VerifyEmailPage() {
-  const { pendingEmail, setPendingEmail } = usePendingEmail()
+  const { pendingEmail, setPendingEmail } = usePublicContext()
   const { address, requestedAt } = pendingEmail
 
   return (

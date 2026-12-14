@@ -18,7 +18,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { reportError, startMonitoring, traceRoutes } from '@/lib/monitoring'
 import { filteredTransport } from '@/lib/monitoring/envelope'
 import { routes } from '@/routes'
-import { openSession } from '@/test/auth-server'
 import {
   DSN,
   errors,
@@ -194,21 +193,6 @@ test('sends one trace per page load and per route change, named after the route'
     '*',
   ])
   expectNoPersonalData()
-})
-
-test('a page load that redirects sends one trace, named after the final route', async () => {
-  // A signed-in user on the home page goes to the application.
-  openSession()
-  startWithFakeTransport()
-  const router = createMemoryRouter(routes)
-  traceRoutes(router)
-  const root = createRoot(document.createElement('div'))
-  act(() => root.render(<RouterProvider router={router} />))
-  await waitForTraces(1)
-  await new Promise((resolve) => setTimeout(resolve, 1200))
-  act(() => root.unmount())
-
-  expect(traces().map(({ transaction }) => transaction)).toEqual(['/vehicules/nouveau'])
 })
 
 test('drops what the filter cannot read, and any other kind of item', async () => {

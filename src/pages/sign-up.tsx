@@ -2,14 +2,16 @@ import { useState, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router'
 
 import { EmailField, Field } from '@/components/field'
+import { GoogleButton } from '@/components/google-button'
 import { PublicPage } from '@/components/public-page'
 import { RequestButton } from '@/components/request-button'
 import { TextLink } from '@/components/text-link'
 import { signUp, type Refusal } from '@/lib/account'
 import { checkEmail, checkGarageName, checkPassword, PASSWORD_HINT } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
-import { usePendingEmail } from '@/lib/pending-email'
+import { usePublicContext } from '@/lib/public-context'
 import { supabase } from '@/lib/supabase'
+import { useGoogleReturn } from '@/lib/use-google-return'
 import { useInvalidFocus } from '@/lib/use-invalid-focus'
 
 interface Errors {
@@ -28,14 +30,16 @@ const FIELD_OF: Partial<Record<Refusal, keyof Errors>> = {
 
 export function SignUpPage() {
   const navigate = useNavigate()
-  const { setPendingEmail } = usePendingEmail()
-  const [errors, setErrors] = useState<Errors>({})
+  const { setPendingEmail } = usePublicContext()
+  const googleError = useGoogleReturn()
+  const [errors, setErrors] = useState<Errors>({ form: googleError })
   const form = useInvalidFocus(errors)
   const [pending, setPending] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending) return
+    if (pending || leaving) return
     const data = new FormData(event.currentTarget)
     const read = (name: string) => String(data.get(name) ?? '')
     const fields = {
@@ -92,10 +96,19 @@ export function SignUpPage() {
             {errors.form}
           </p>
         )}
-        <RequestButton pending={pending} pendingText="Création du compte…">
+        <RequestButton pending={pending} pendingText="Création du compte…" disabled={leaving}>
           Créer mon compte
         </RequestButton>
       </form>
+      <GoogleButton
+        page="/inscription"
+        leaving={leaving}
+        onLeaving={setLeaving}
+        onError={(message) => {
+          setErrors({ form: message })
+        }}
+        disabled={pending}
+      />
       <TextLink to="/connexion">Déjà inscrit ? Se connecter</TextLink>
     </PublicPage>
   )

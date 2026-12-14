@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import { test } from './acceptance/support/accounts.ts'
 import { takeEmailLink } from './acceptance/support/mailbox.ts'
-import { logIn } from './support/signed-in.ts'
+import { logIn, nameGarage } from './support/signed-in.ts'
 
 test('a logout reaches the other tabs, and Back does not reopen the page', async ({
   accounts,
@@ -52,6 +52,30 @@ test('a recovery only ends with a new password', async ({ accounts, context, pag
 
   await page.getByLabel('Nouveau mot de passe').fill(crypto.randomUUID())
   await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page).toHaveURL('/nom-du-garage')
+  await expect(otherTab).toHaveURL('/nom-du-garage')
+})
+
+test('a first login asks for the garage name until it is saved', async ({ accounts, page }) => {
+  const { email, password } = await accounts.register()
+  const question = page.getByRole('heading', { level: 1, name: 'Nom de votre garage' })
+
+  await page.goto('/connexion')
+  // The local project has no Google keys.
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continuer avec Google' })).toBeHidden()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Mot de passe').fill(password)
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await expect(question).toBeVisible()
+  expect(await page.locator('html').evaluate((html) => html.scrollWidth)).toBe(375)
+  await page.goto('/vehicules')
+  await expect(question).toBeVisible()
+  await page.reload()
+  await expect(page).toHaveURL('/nom-du-garage')
+
+  await nameGarage(page)
   await expect(page).toHaveURL('/vehicules/nouveau')
-  await expect(otherTab).toHaveURL('/vehicules/nouveau')
+  await page.goto('/nom-du-garage')
+  await expect(page).toHaveURL('/vehicules/nouveau')
 })
