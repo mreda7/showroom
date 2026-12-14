@@ -190,9 +190,11 @@ application, and a cancellation returns to the form with "Connexion avec Google 
 - All pull requests share one preview database, which follows the last approved run: approve one at a
   time. If the database holds migrations that the pull request does not have, or more recent ones, the
   run **empties it first, test accounts included**. Otherwise it only adds the new migrations.
-- A commit pushed while a preview run is migrating stops it, and may leave the database incomplete.
-  Approve the run of the new commit before using preview again: it applies what is missing. If it
-  fails, empty the database with `supabase db reset --remote`, on the preview project only.
+- **If preview looks wrong**, use **Re-run all jobs** on the latest run of the pull request, and approve
+  it: a run started again always empties the database first. It happens when a new commit stopped a
+  run in the middle, or when two stories gave the same date to different migrations.
+- If a pull request no longer has any migration, reject the run that still waits for an approval: no new
+  run replaces it.
 - A new migration must be more recent than those of `main`, or production refuses it after the merge. CI
   checks it on a pull request to `main`: rename the file with the current date and time.
 - **Before a rollback of the application**, look at the pages that the emails open (`/confirmation` and

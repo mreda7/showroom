@@ -46,7 +46,8 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: pnpm exec supabase link --project-ref "$SUPABASE_PROJECT_REF"
       # The last pull request tried may have left migrations that this one does not have, or that are
-      # more recent than its own: `db push` refuses both. Never on production.
+      # more recent than its own: `db push` refuses both. A run started again always empties it: this is
+      # the way out of an incomplete database. Never on production.
       - name: Empty the preview database if it does not match this pull request
         if: github.event_name == 'pull_request'
         shell: bash
@@ -59,7 +60,7 @@ jobs:
             | (map(.remote) | max // "") as $last
             | any(.local == "" or (.remote == "" and .local < $last))')
           echo "Migrations that do not match: $mismatch"
-          if [[ "$mismatch" == true ]]; then pnpm exec supabase db reset --remote --yes; fi
+          if [[ "$mismatch" == true || "$GITHUB_RUN_ATTEMPT" -gt 1 ]]; then pnpm exec supabase db reset --remote --yes; fi
       - name: Apply the migrations
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
