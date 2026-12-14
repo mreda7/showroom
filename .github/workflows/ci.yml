@@ -14,31 +14,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job for every quick check: parallel pull requests share a limited number of jobs.
   checks:
-    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      # One job per check, so that a failure never hides another.
-      fail-fast: false
-      matrix:
-        include:
-          - { check: lint, script: lint }
-          - { check: format-check, script: 'format:check' }
-          - { check: typecheck, script: typecheck }
-          - { check: test, script: test }
-          - { check: build, script: build }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge commit of a pull request and its parents: HEAD^1 is the target branch.
+          fetch-depth: 2
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm ${{ matrix.script }}
+      - id: install
+        run: pnpm install --frozen-lockfile
+      # Each check runs even after a failed one, so that a failure never hides another.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm format:check
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm build
+      # Production refuses a migration older than its last one, and only says so after the merge.
+      - name: New migrations are more recent than those of main
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.base_ref == 'main' }}
+        shell: bash
+        run: |
+          export LC_ALL=C
+          # Supabase only knows the date in front of the name: the rest does not count.
+          last=$(git ls-tree --name-only HEAD^1 supabase/migrations/ | sed 's|.*/||; s|_.*||' | sort | tail -n 1)
+          failed=0
+          while IFS= read -r file; do
+            version=${file##*/}
+            if [[ -n "$file" && ! "${version%%_*}" > "$last" ]]; then
+              echo "::error file=$file::Not more recent than $last, the last migration of main. Rename it with the current date and time."
+              failed=1
+            fi
+          done < <(git diff --name-only --no-renames --diff-filter=A HEAD^1 HEAD -- supabase/migrations/)
+          exit "$failed"
 
   integration:
     runs-on: ubuntu-latest
