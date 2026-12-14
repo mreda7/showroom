@@ -28,7 +28,7 @@ Machine settings: `agentic.config.json`.
 | `e2e/`                | Playwright tests, on the production build. `acceptance/` is locked.                    |
 | `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.     |
 | `vercel.json`         | Build, fallback to `index.html`, and security headers (CSP) of the deployed app.       |
-| `.github/workflows/`  | `ci.yml`, `database.yml` (hosted migrations) and `agentic-pr-checks.yml` (copied).     |
+| `.github/workflows/`  | `ci.yml`, `database.yml`; copied: `agentic-pr-checks.yml`, `factory-review.yml`.       |
 
 ## Commands
 
@@ -67,7 +67,8 @@ per Playwright version. They build the application for the local stack and serve
 - Import from `src/` with the `@/` alias.
 - GitHub Actions are pinned to a full commit SHA, with the version as a comment. Workflows have
   `contents: read`, never use `pull_request_target`, and pass event text (title, body, branch name)
-  through `env`, never directly in a `run` script.
+  through `env`, never directly in a `run` script. Only `factory-review.yml` writes: comments and
+  statuses.
 
 ## Planning identifiers
 
