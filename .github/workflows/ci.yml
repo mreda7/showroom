@@ -48,11 +48,13 @@ jobs:
         shell: bash
         run: |
           export LC_ALL=C
-          last=$(git ls-tree --name-only HEAD^1 supabase/migrations/ | sort | tail -n 1)
+          # Supabase only knows the date in front of the name: the rest does not count.
+          last=$(git ls-tree --name-only HEAD^1 supabase/migrations/ | sed 's|.*/||; s|_.*||' | sort | tail -n 1)
           failed=0
           while IFS= read -r file; do
-            if [[ -n "$file" && ! "$file" > "$last" ]]; then
-              echo "::error file=$file::Older than $last, which is on main. Rename it with the current date and time."
+            version=${file##*/}
+            if [[ -n "$file" && ! "${version%%_*}" > "$last" ]]; then
+              echo "::error file=$file::Not more recent than $last, the last migration of main. Rename it with the current date and time."
               failed=1
             fi
           done < <(git diff --name-only --no-renames --diff-filter=A HEAD^1 HEAD -- supabase/migrations/)

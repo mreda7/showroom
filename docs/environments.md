@@ -182,13 +182,17 @@ application, and a cancellation returns to the form with "Connexion avec Google 
 
 - **Never edit, rename or delete a migration that is on `main`.** Add a new one. Otherwise the next run
   stops, because the history of the database and the files differ. Before the merge, a migration
-  already tried on preview may change, but rename it too: the run compares names, not contents.
+  already tried on preview may change, but give it a new date too: the run only compares the dates in
+  front of the names.
 - **To try a pull request on preview**, approve its run: **Review deployments**, on the pull request. Look
   at the changes first, because the run gives the preview secrets to this code. Without an approval,
   nothing happens, and the merge does not wait for it. Nothing appears when no migration changes.
 - All pull requests share one preview database, which follows the last approved run: approve one at a
   time. If the database holds migrations that the pull request does not have, or more recent ones, the
   run **empties it first, test accounts included**. Otherwise it only adds the new migrations.
+- A commit pushed while a preview run is migrating stops it, and may leave the database incomplete.
+  Approve the run of the new commit before using preview again: it applies what is missing. If it
+  fails, empty the database with `supabase db reset --remote`, on the preview project only.
 - A new migration must be more recent than those of `main`, or production refuses it after the merge. CI
   checks it on a pull request to `main`: rename the file with the current date and time.
 - **Before a rollback of the application**, look at the pages that the emails open (`/confirmation` and

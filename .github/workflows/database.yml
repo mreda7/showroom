@@ -23,7 +23,7 @@ jobs:
     environment: ${{ github.event_name == 'push' && 'production' || 'preview' }}
     # Production: one run at a time, never stopped in the middle of a migration. Preview: one group for
     # each pull request, so that a run waiting for its approval never holds another pull request, and
-    # a new commit replaces it.
+    # a new commit replaces it. It may also stop a migration: the next run completes it.
     concurrency:
       group: database-${{ github.event_name == 'push' && 'production' || format('preview-{0}', github.event.pull_request.number) }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
