@@ -64,5 +64,6 @@
     "linear-to-factory": { "verify_jwt": false },
     // The gateway checks the token, then the function checks that it belongs to a user.
     "garage-logo": { "verify_jwt": true },
+    "raw-upload": { "verify_jwt": true },
   },
 }
