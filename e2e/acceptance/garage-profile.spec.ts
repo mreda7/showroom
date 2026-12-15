@@ -38,7 +38,7 @@ async function expectLogoLoaded(page: Page) {
 
 test.describe('the profile of a garage', () => {
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a dealer completes the profile, with a logo, and finds it again after a reload', async ({
+  test('a dealer completes the profile, with a logo, and finds it again after a reload', async ({
     accounts,
     page,
   }) => {
