@@ -1,0 +1,43 @@
+# Software factory: the pipeline of one story, in one run, from its tickets to the merge of its final pull request.
+# Started by factory.yml, or by hand. From agentic-engineering-standards (docs/factory.md).
+#
+# Variables: FACTORY_APP_CLIENT_ID and FACTORY_APP_SLUG, of the GitHub App of the factory.
+# Secrets: CLAUDE_CODE_OAUTH_TOKEN, FACTORY_APP_PRIVATE_KEY, and LINEAR_API_KEY (Read permission, limited to
+# the team of the project: what a reviewer reads can appear on the pull request).
+# The project also needs the action .github/actions/factory-setup, which installs it.
+name: Software factory
+
+# factory.yml finds the pipeline of a story by this name: do not change it.
+run-name: Software factory · ${{ inputs.story }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        description: Linear identifier of the story, in upper case (ABC-12)
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: factory-story-${{ inputs.story }}
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    name: Story
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story.yml@b3ec0a5f4d9fe2ce8140e5658ef95bc7ee102858 # v0.8.0
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      story: ${{ inputs.story }}
+      bot: ${{ vars.FACTORY_APP_SLUG }}
+      client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      ci: CI # the `name` of the workflow that runs the tests on pull requests
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}

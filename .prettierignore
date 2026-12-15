@@ -5,7 +5,6 @@ test-results/
 pnpm-lock.yaml
 
 # Copied from agentic-engineering-standards: keep the formatting of the templates.
-.coderabbit.yaml
 .claude/settings.json
 .github/pull_request_template.md
 .github/workflows/agentic-pr-checks.yml

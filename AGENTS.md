@@ -68,8 +68,9 @@ per Playwright version. They build the application for the local stack and serve
 - Import from `src/` with the `@/` alias.
 - GitHub Actions are pinned to a full commit SHA, with the version as a comment. Workflows have
   `contents: read`, never use `pull_request_target`, and pass event text (title, body, branch name)
-  through `env`, never directly in a `run` script. Only the factory writes: `factory-review.yml`
-  comments and statuses, `factory.yml` starts workflows, and the others push through the GitHub App.
+  through `env`, never directly in a `run` script. Only the factory writes: in `factory-story.yml`,
+  review comments and statuses as `github-actions[bot]`, pushes and pull requests through the GitHub App;
+  `factory.yml`, the launcher, starts the pipelines through the GitHub App.
 
 ## Planning identifiers
 
