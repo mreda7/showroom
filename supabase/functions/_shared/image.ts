@@ -18,7 +18,7 @@ const SIGNATURES: [ImageType, (number | null)[]][] = [
 /** The type that the first bytes prove, among the accepted ones, or null. */
 export function detectType<T extends ImageType = ImageType>(
   bytes: Uint8Array,
-  accepted: readonly T[] = IMAGE_TYPES as readonly T[],
+  accepted: readonly T[] = IMAGE_TYPES as readonly ImageType[] as readonly T[],
 ): T | null {
   const found = SIGNATURES.find(
     ([type, signature]) =>

@@ -1,7 +1,8 @@
 import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import type { Client } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, test, vi } from 'vitest'
 
+import { handleUpload, type Store } from '../../supabase/functions/raw-upload/upload.ts'
 import { createTestActors, type TestActors } from './support/actors'
 import { openDatabase } from './support/database'
 
@@ -486,6 +487,50 @@ describe('upload through the function', () => {
         expect(await response.json()).toEqual({ error: 'method_not_allowed' })
       }
       await expectNothingChanged()
+    })
+  })
+
+  describe('a failure of Supabase', () => {
+    const userId = crypto.randomUUID()
+    const counts = { photoExists: false, draftPhotos: 0, recentUploads: 0 }
+    const leak = (step: string) => async () => {
+      throw new Error(`${step} failed for ${userId}/${draftId}/${photoId}`)
+    }
+
+    test.each<[string, Partial<Store>]>([
+      ['while counting the uploads', { countUploads: leak('count') }],
+      ['while saving the photo', { savePhoto: leak('save') }],
+    ])('%s answers unexpected, and logs only the code', async (_, failing) => {
+      const store: Store = {
+        findUser: async () => userId,
+        countUploads: async () => counts,
+        savePhoto: async () => {},
+        ...failing,
+      }
+      const request = new Request('https://functions.example.test/raw-upload', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer token-of-a',
+          'X-Draft-Id': draftId,
+          'X-Photo-Id': photoId,
+        },
+        body: jpeg(),
+      })
+      const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'log'), vi.spyOn(console, 'warn')]
+      logs.forEach((spy) => spy.mockImplementation(() => {}))
+
+      try {
+        const response = await handleUpload(request, store)
+
+        expect(response.status).toBe(500)
+        expect(await response.json()).toEqual({ error: 'unexpected' })
+        const [error, log, warn] = logs.map((spy) => spy.mock.calls)
+        expect(error).toEqual([[JSON.stringify({ error: 'unexpected', status: 500 })]])
+        expect(log).toEqual([])
+        expect(warn).toEqual([])
+      } finally {
+        logs.forEach((spy) => spy.mockRestore())
+      }
     })
   })
 
