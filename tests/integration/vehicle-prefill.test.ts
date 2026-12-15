@@ -34,6 +34,9 @@ interface PrefillRow {
   created_at: Date
 }
 
+/** What the client sends: a JSON object, or text for the malformed cases. */
+type Body = Record<string, unknown> | string
+
 let db: Client
 let actors: TestActors
 const extraUsers: string[] = []
@@ -81,7 +84,7 @@ async function newUser(): Promise<{ id: string; client: SupabaseClient }> {
 /** Calls the function as the step 2 screen will. */
 async function prefill(
   client: SupabaseClient,
-  body: unknown,
+  body: Body,
   headers: Record<string, string> = {},
 ): Promise<Answer> {
   const start = performance.now()
@@ -300,7 +303,7 @@ describe('pre-fill through the function, with the simulated provider', () => {
       expect(await rowsOf(actors.userB.id)).toEqual([])
     })
 
-    test.each<[string, (userId: string, draftId: string) => unknown]>([
+    test.each<[string, (userId: string, draftId: string) => Body]>([
       [
         'a path of another draft',
         (userId) => ({ draft_id: crypto.randomUUID(), path: pathOf(userId, crypto.randomUUID()) }),
