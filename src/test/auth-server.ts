@@ -93,6 +93,22 @@ interface RawUploadRequest {
 export const rawUploadRequests: RawUploadRequest[] = []
 /** The paths that the browser asked Storage to delete from `raw-uploads`, in order. */
 export const rawDeletes: string[] = []
+/** The paths of `raw-uploads` whose signed URL the browser asked for, in order. */
+export const rawSignRequests: { path: string; expiresIn: unknown }[] = []
+/** The queries of the browser on the credit balances, in order. */
+export const creditRequests: URLSearchParams[] = []
+
+/** The answer of the server to a read of the balances: no row when nothing is given. */
+export const credits = (
+  balance?: Partial<{ subscription: number; trial: number; purchase: number }>,
+): Answer => {
+  if (!balance) return { status: 200, body: [] }
+  const { subscription = 0, trial = 0, purchase = 0 } = balance
+  return {
+    status: 200,
+    body: [{ balance: subscription + trial + purchase, subscription, trial, purchase }],
+  }
+}
 
 /** Stands for the auth server: the real client runs, only the network is replaced. */
 export function startAuthServer() {
@@ -103,6 +119,11 @@ export function startAuthServer() {
   signRequests.length = 0
   rawUploadRequests.length = 0
   rawDeletes.length = 0
+  rawSignRequests.length = 0
+  creditRequests.length = 0
+  let creditAnswer = credits({ trial: 1 })
+  const missingRawObjects = new Set<string>()
+  const rawSignAnswers: Answer[] = []
   const rawUploadAnswers: Answer[] = []
   let rawDeleteAnswer: Answer = { status: 200, body: [] }
   let answer: Answer = { status: 200, body: {} }
@@ -168,6 +189,29 @@ export function startAuthServer() {
       rawDeletes.push(...prefixes)
       return respond(rawDeleteAnswer)
     }
+    if (path === '/rest/v1/credit_balances') {
+      creditRequests.push(url.searchParams)
+      return respond(creditAnswer)
+    }
+    const rawSigned = /^\/storage\/v1\/object\/sign\/raw-uploads\/(.+)$/.exec(path)
+    if (rawSigned?.[1]) {
+      const object = decodeURIComponent(rawSigned[1])
+      const { expiresIn } = JSON.parse(String(init?.body)) as { expiresIn: unknown }
+      rawSignRequests.push({ path: object, expiresIn })
+      const next = rawSignAnswers.shift()
+      if (next) return respond(next)
+      // As Storage, for an object that is gone.
+      if (missingRawObjects.has(object)) {
+        return respond({
+          status: 400,
+          body: { statusCode: '404', error: 'not_found', message: 'Object not found' },
+        })
+      }
+      return respond({
+        status: 200,
+        body: { signedURL: `/object/sign/raw-uploads/${rawSigned[1]}?token=raw-token` },
+      })
+    }
     const signed = /^\/storage\/v1\/object\/sign\/garage-logos\/(.+)$/.exec(path)
     if (signed?.[1]) {
       const { expiresIn } = JSON.parse(String(init?.body)) as { expiresIn: unknown }
@@ -230,6 +274,18 @@ export function startAuthServer() {
     /** The answer of Storage to a deletion of vehicle photos. By default, it deletes them. */
     answerRawDelete: (next: Answer) => {
       rawDeleteAnswer = next
+    },
+    /** The answer of the server to a read of the credit balances. By default, a trial credit. */
+    answerCredits: (next: Answer) => {
+      creditAnswer = next
+    },
+    /** Storage no longer holds this object of `raw-uploads`: signing it fails. */
+    forgetRawObject: (path: string) => {
+      missingRawObjects.add(path)
+    },
+    /** The answer of Storage to the next signed URL of `raw-uploads`, once. */
+    answerNextRawSign: (next: Answer) => {
+      rawSignAnswers.push(next)
     },
     /** The answer of Storage to a signed URL. By default, it gives one. */
     answerSign: (next: Answer) => {

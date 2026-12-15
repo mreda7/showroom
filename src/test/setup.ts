@@ -13,4 +13,5 @@ afterEach(cleanup)
 // A few files run without a browser.
 afterEach(() => {
   if (typeof localStorage !== 'undefined') localStorage.clear()
+  if (typeof sessionStorage !== 'undefined') sessionStorage.clear()
 })
