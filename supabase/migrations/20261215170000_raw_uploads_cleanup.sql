@@ -44,6 +44,8 @@ grant execute on function public.raw_uploads_to_delete(interval) to service_role
 -- From https://supabase.com/docs/guides/functions/schedule-functions (checked 2026-12-15).
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
+-- Supabase grants `net.http_get` and `net.http_post` to the client roles, and `postgres` cannot revoke
+-- them. The API does not expose the schema `net`: see tests/integration/support/guard.ts.
 
 select cron.schedule(
   'raw-uploads-cleanup',
