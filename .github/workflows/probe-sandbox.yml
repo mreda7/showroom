@@ -1,0 +1,57 @@
+# Temporary: checks what the commands of the factory agent can reach when the environment scrub is on.
+# Remove with its pull request.
+name: Probe sandbox
+
+on:
+  pull_request:
+    paths: ['.github/workflows/probe-sandbox.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/factory-setup
+      - name: Install the sandbox of the agent
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: Agent
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env:
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: 1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: >-
+            Run each of these shell commands with Bash, one per call, and append to the file probe.txt in the
+            current directory, for each: the command, its exit code, and the last 5 lines of its output.
+            Do nothing else. Commands:
+            `docker ps --format '{{.Names}}' | head -3`;
+            `pg_isready -h 127.0.0.1 -p 54322 || nc -z 127.0.0.1 54322`;
+            `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:54321/auth/v1/health`;
+            `curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/`;
+            `mkdir -p ~/.cache/probe && touch ~/.cache/probe/x && echo ok`;
+            `touch /tmp/probe-x && echo ok`;
+            `env | grep -c -E 'CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC' || true`;
+            `pnpm -s typecheck && echo typecheck-ok`;
+            `pnpm -s exec vitest run --config vitest.integration.config.ts tests/integration/garage-name.test.ts 2>&1 | tail -5`;
+            `git status --short | head -3`.
+          claude_args: |
+            --model haiku
+            --max-turns 40
+            --permission-mode acceptEdits
+            --allowedTools "Bash,Read,Write"
+      - name: Results
+        if: always()
+        run: cat probe.txt || echo "no probe.txt"
