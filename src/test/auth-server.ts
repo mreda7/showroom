@@ -42,7 +42,13 @@ export const profileRequests: ProfileRequest[] = []
 function respond(answer: Answer): Promise<Response> {
   if (answer === 'pending') return new Promise<Response>(() => undefined)
   if (answer === 'offline') return Promise.reject(new TypeError('Failed to fetch'))
-  return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }))
+  // As the real servers: the Functions client only reads JSON with this type.
+  return Promise.resolve(
+    new Response(JSON.stringify(answer.body), {
+      status: answer.status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
 }
 
 const settings = (google: boolean): Answer => ({ status: 200, body: { external: { google } } })
