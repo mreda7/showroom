@@ -38,39 +38,39 @@ async function expectLogoLoaded(page: Page) {
 
 test.describe('the profile of a garage', () => {
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme(
-    'a dealer completes the profile, with a logo, and finds it again after a reload',
-    async ({ accounts, page }) => {
-      await logInAndNameGarage(page, await accounts.register())
+  test.fixme('a dealer completes the profile, with a logo, and finds it again after a reload', async ({
+    accounts,
+    page,
+  }) => {
+    await logInAndNameGarage(page, await accounts.register())
 
-      await page.getByRole('link', { name: 'Mes véhicules & profil', exact: true }).click()
-      await expectScreen(page, 'Mes véhicules')
-      await expectScreen(page, 'Profil garage')
-      const name = page.getByLabel('Nom du garage', { exact: true })
-      const phone = page.getByLabel('Téléphone', { exact: true })
-      await expect(name).toHaveValue('Garage Test')
-      await expect(phone).toHaveValue('')
-      const addLogo = page.getByRole('button', { name: 'Ajouter mon logo', exact: true })
-      await expect(addLogo).toBeVisible()
+    await page.getByRole('link', { name: 'Mes véhicules & profil', exact: true }).click()
+    await expectScreen(page, 'Mes véhicules')
+    await expectScreen(page, 'Profil garage')
+    const name = page.getByLabel('Nom du garage', { exact: true })
+    const phone = page.getByLabel('Téléphone', { exact: true })
+    await expect(name).toHaveValue('Garage Test')
+    await expect(phone).toHaveValue('')
+    const addLogo = page.getByRole('button', { name: 'Ajouter mon logo', exact: true })
+    await expect(addLogo).toBeVisible()
 
-      const opened = page.waitForEvent('filechooser')
-      await addLogo.click()
-      const chooser = await opened
-      await chooser.setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: LOGO_PNG })
-      await expectLogoLoaded(page)
-      await expect(
-        page.getByRole('button', { name: 'Remplacer mon logo', exact: true }),
-      ).toBeVisible()
+    const opened = page.waitForEvent('filechooser')
+    await addLogo.click()
+    const chooser = await opened
+    await chooser.setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: LOGO_PNG })
+    await expectLogoLoaded(page)
+    await expect(
+      page.getByRole('button', { name: 'Remplacer mon logo', exact: true }),
+    ).toBeVisible()
 
-      await name.fill('Garage du Port')
-      await phone.fill('0612345678')
-      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
-      await expect(page.getByRole('main')).toContainText('Profil enregistré.')
+    await name.fill('Garage du Port')
+    await phone.fill('0612345678')
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+    await expect(page.getByRole('main')).toContainText('Profil enregistré.')
 
-      await page.reload()
-      await expect(name).toHaveValue('Garage du Port')
-      await expect(phone).toHaveValue('06 12 34 56 78')
-      await expectLogoLoaded(page)
-    },
-  )
+    await page.reload()
+    await expect(name).toHaveValue('Garage du Port')
+    await expect(phone).toHaveValue('06 12 34 56 78')
+    await expectLogoLoaded(page)
+  })
 })
