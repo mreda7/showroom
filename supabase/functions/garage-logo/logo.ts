@@ -1,6 +1,8 @@
 // Upload of a garage logo. The bucket only checks the type that the client declares, so this function
 // reads the real type from the first bytes, then writes the file and the profile with the service role.
-// The path is fixed, `<user id>/logo`: the client cannot choose it.
+// The path is fixed, `<user id>/logo`: the client cannot choose it. The client names the user that chose
+// the file: if another account replaced the session meanwhile, the function refuses instead of
+// overwriting the logo of that account.
 
 export const MAX_BYTES = 2_097_152
 
@@ -23,11 +25,17 @@ const SIGNATURES: [ImageType, number[]][] = [
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Headers':
+    'authorization, apikey, content-type, x-client-info, x-garage-owner',
 }
 
 type ErrorCode =
-  'unauthorized' | 'method_not_allowed' | 'too_large' | 'unsupported_type' | 'unexpected'
+  | 'unauthorized'
+  | 'wrong_user'
+  | 'method_not_allowed'
+  | 'too_large'
+  | 'unsupported_type'
+  | 'unexpected'
 
 function json(body: object, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -78,6 +86,8 @@ export async function handleLogo(request: Request, store: Store): Promise<Respon
     const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1]
     const userId = token ? await store.findUser(token) : null
     if (!userId) return fail('unauthorized', 401)
+    const owner = request.headers.get('X-Garage-Owner')
+    if (owner !== null && owner !== userId) return fail('wrong_user', 409)
 
     const bytes = await readAtMost(request.body, MAX_BYTES)
     if (!bytes) return fail('too_large', 413)

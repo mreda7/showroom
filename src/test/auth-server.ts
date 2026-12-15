@@ -72,6 +72,8 @@ interface FileRequest {
   /** The type that the browser declared. */
   type: string | null
   size: number
+  /** The user that the page asked for. */
+  owner: string | null
 }
 
 /** What the browser sent to the function `garage-logo`, in order. */
@@ -121,6 +123,7 @@ export function startAuthServer() {
       logoRequests.push({
         type: new Headers(init?.headers).get('Content-Type'),
         size: body instanceof Blob ? body.size : -1,
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
       })
       return respond(logoAnswer)
     }

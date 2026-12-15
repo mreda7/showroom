@@ -269,7 +269,7 @@ test('a chosen logo is sent at once, and the button says what happens', async ()
   choose(png(1234))
 
   expect(await screen.findByRole('button', { name: 'Envoi en cours…' })).toBeDisabled()
-  expect(logoRequests).toEqual([{ type: 'image/png', size: 1234 }])
+  expect(logoRequests).toEqual([{ type: 'image/png', size: 1234, owner: 'fictitious-user' }])
   expect(saves()).toEqual([])
 })
 
@@ -290,8 +290,8 @@ test('a sent logo shows, and can be replaced', async () => {
     expect(logo()).toHaveAttribute('src', expect.stringContaining('token=token-2'))
   })
   expect(logoRequests).toEqual([
-    { type: 'image/png', size: 100 },
-    { type: 'image/jpeg', size: 200 },
+    { type: 'image/png', size: 100, owner: 'fictitious-user' },
+    { type: 'image/jpeg', size: 200, owner: 'fictitious-user' },
   ])
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

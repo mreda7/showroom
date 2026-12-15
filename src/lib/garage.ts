@@ -106,14 +106,22 @@ export type LogoAnswer =
   | { result: 'refused' }
   | (Answer & { result: Refusal })
 
-/** Sends the logo to the function `garage-logo`, which stores it and points the profile to it. */
-export async function uploadGarageLogo(client: SupabaseClient, file: File): Promise<LogoAnswer> {
+/**
+ * Sends the logo to the function `garage-logo`, which stores it and points the profile to it. For the
+ * user that the page asked: the function refuses when another account replaced the session.
+ */
+export async function uploadGarageLogo(
+  client: SupabaseClient,
+  file: File,
+  userId: string,
+): Promise<LogoAnswer> {
   if (!LOGO_TYPES.includes(file.type) || file.size > MAX_LOGO_BYTES) return { result: 'refused' }
   const refused = await checkSession(client)
   if (refused) return refused
 
   const { data, error } = await client.functions.invoke<{ path?: unknown }>('garage-logo', {
     body: file,
+    headers: { 'X-Garage-Owner': userId },
   })
   if (error instanceof FunctionsFetchError) return { result: 'network' }
   if (error instanceof FunctionsHttpError) {
