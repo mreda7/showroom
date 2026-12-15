@@ -49,7 +49,9 @@ test('a file that fits at 0.85 is encoded once', async () => {
 })
 
 test('still above 2 MB at 0.5, the photo is too large', async () => {
-  const encode = vi.fn(() => Promise.resolve(blobOf(MAX_PHOTO_BYTES + 1)))
+  const encode = vi.fn<(quality: number) => Promise<Blob>>(() =>
+    Promise.resolve(blobOf(MAX_PHOTO_BYTES + 1)),
+  )
 
   expect(await compress(encode)).toBe('too_large')
   expect(encode.mock.calls.map(([quality]) => quality)).toEqual([0.85, 0.75, 0.65, 0.5])
