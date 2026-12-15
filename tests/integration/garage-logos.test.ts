@@ -48,10 +48,11 @@ async function sendLogo(
   client: SupabaseClient,
   bytes: Uint8Array<ArrayBuffer>,
   declaredType = 'image/png',
+  owner?: string,
 ): Promise<Answer> {
   const { data, error } = await client.functions.invoke<unknown>('garage-logo', {
     body: new Blob([bytes], { type: declaredType }),
-    headers: { 'Content-Type': declaredType },
+    headers: { 'Content-Type': declaredType, ...(owner ? { 'X-Garage-Owner': owner } : {}) },
   })
   if (!error) return { status: 200, body: data }
   if (error instanceof FunctionsHttpError) {
@@ -199,6 +200,15 @@ describe('upload through the function', () => {
       expect(await readState(actors.userA.id)).toEqual(before)
     })
 
+    test('a session of another account than the one that chose the file', async () => {
+      const beforeB = await readState(actors.userB.id)
+      const answer = await sendLogo(actors.userB.client, png(64, 8), 'image/png', actors.userA.id)
+
+      expect(answer).toEqual({ status: 409, body: { error: 'wrong_user' } })
+      expect(await readState(actors.userA.id)).toEqual(before)
+      expect(await readState(actors.userB.id)).toEqual(beforeB)
+    })
+
     test('a visitor without a session', async () => {
       const answer = await sendLogo(actors.anonymous, png())
 
@@ -227,6 +237,12 @@ describe('upload through the function', () => {
     })
   })
 
+  test('the owner named by the client must be the user of the session', async () => {
+    const answer = await sendLogo(actors.userA.client, png(), 'image/png', actors.userA.id)
+
+    expect(answer).toEqual({ status: 200, body: { path: logoOf(actors.userA.id) } })
+  })
+
   test('the preflight of the browser is answered', async () => {
     const { apiUrl } = inject('stack')
     const response = await fetch(`${apiUrl}/functions/v1/garage-logo`, {
@@ -234,14 +250,21 @@ describe('upload through the function', () => {
       headers: {
         Origin: 'https://example.test',
         'Access-Control-Request-Method': 'POST',
-        'Access-Control-Request-Headers': 'authorization, apikey, content-type, x-client-info',
+        'Access-Control-Request-Headers':
+          'authorization, apikey, content-type, x-client-info, x-garage-owner',
       },
     })
 
     expect(response.ok).toBe(true)
     expect(response.headers.get('access-control-allow-origin')).toBe('*')
     const allowed = response.headers.get('access-control-allow-headers')?.toLowerCase() ?? ''
-    for (const header of ['authorization', 'apikey', 'content-type', 'x-client-info']) {
+    for (const header of [
+      'authorization',
+      'apikey',
+      'content-type',
+      'x-client-info',
+      'x-garage-owner',
+    ]) {
       expect(allowed).toContain(header)
     }
   })

@@ -119,7 +119,7 @@ function ProfileFields({ profile }: { profile: GarageProfile }) {
         void submit(event)
       }}
     >
-      <LogoPicker initialPath={profile.logoPath} />
+      <LogoPicker initialPath={profile.logoPath} userId={userId} />
       <Field
         label="Nom du garage"
         name="garageName"
@@ -161,7 +161,7 @@ function ProfileFields({ profile }: { profile: GarageProfile }) {
 }
 
 /** The logo is stored as soon as it is chosen, apart from the other fields. */
-function LogoPicker({ initialPath }: { initialPath: string | null }) {
+function LogoPicker({ initialPath, userId }: { initialPath: string | null; userId: string }) {
   const input = useRef<HTMLInputElement>(null)
   // A new object at each upload: the same path holds a new file, which needs a new URL.
   const [logo, setLogo] = useState(initialPath ? { path: initialPath } : undefined)
@@ -184,7 +184,7 @@ function LogoPicker({ initialPath }: { initialPath: string | null }) {
   async function upload(file: File) {
     setError(undefined)
     setUploading(true)
-    const answer = await uploadGarageLogo(supabase, file)
+    const answer = await uploadGarageLogo(supabase, file, userId)
     setUploading(false)
     if (answer.result === 'accepted') setLogo({ path: answer.path })
     else if (answer.result === 'refused') setError(REFUSED_LOGO)

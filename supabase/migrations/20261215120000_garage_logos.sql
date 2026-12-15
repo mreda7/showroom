@@ -15,6 +15,9 @@ create policy "users read their garage logo" on storage.objects
 revoke update (logo_path) on public.garage_profiles from authenticated;
 
 alter table public.garage_profiles drop constraint garage_profiles_check;
+-- A path that a client wrote before this migration points to no file: the bucket is created above.
+update public.garage_profiles set logo_path = null
+where logo_path is not null and logo_path <> user_id::text || '/logo';
 alter table public.garage_profiles add constraint garage_profiles_logo_path_check
   check (logo_path is null or logo_path = user_id::text || '/logo');
 
