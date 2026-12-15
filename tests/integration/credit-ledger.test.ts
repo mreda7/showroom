@@ -77,6 +77,13 @@ async function readEntries(userId: string): Promise<Entry[]> {
   return rows
 }
 
+/** The random reference of the trial entry of a user. */
+async function trialReference(userId: string): Promise<string> {
+  const trial = (await readEntries(userId)).find(({ source }) => source === 'trial')
+  if (!trial) throw new Error('The user has no trial entry')
+  return trial.reference
+}
+
 async function readBalance(userId: string): Promise<Balance | undefined> {
   const { rows } = await db.query<Balance>(
     'select * from public.credit_balances where user_id = $1',
@@ -406,7 +413,7 @@ describe('access of the client', () => {
     ['another user', () => actors.userB.id],
   ])('A cannot insert, update, upsert or delete an entry of %s', async (_, owner) => {
     const before = await snapshot()
-    const reference = `trial:${owner()}`
+    const reference = await trialReference(owner())
     const values = purchaseFor(owner())
 
     const answers = [
@@ -444,7 +451,7 @@ describe('append-only', () => {
     const user = await createUser(newTestEmail(), true)
     expect((await insertAsService(purchaseFor(user.id))).error).toBeNull()
     const before = await readEntries(user.id)
-    const reference = `trial:${user.id}`
+    const reference = await trialReference(user.id)
 
     const update = await actors.admin
       .from('credit_ledger')
@@ -480,15 +487,28 @@ describe('append-only', () => {
   })
 
   test('a reference that exists is refused', async () => {
+    const before = await readEntries(actors.userB.id)
+    const { error } = await insertAsService(
+      purchaseFor(actors.userB.id, { reference: await trialReference(actors.userA.id) }),
+    )
+
+    expect(error?.code).toBe('23505')
+    expect(error?.message).toContain('credit_ledger_reference_key')
+    expect(await readEntries(actors.userB.id)).toEqual(before)
+    expect(await readEntries(actors.userA.id)).toEqual([trialOf(actors.userA.id)])
+  })
+
+  test('a second trial for the same user is refused', async () => {
     const { error } = await insertAsService({
       user_id: actors.userA.id,
       amount: 1,
       source: 'trial',
       reason: 'grant',
-      reference: `trial:${actors.userA.id}`,
+      reference: `trial:${crypto.randomUUID()}`,
     })
 
     expect(error?.code).toBe('23505')
+    expect(error?.message).toContain('credit_ledger_one_trial')
     expect(await readEntries(actors.userA.id)).toEqual([trialOf(actors.userA.id)])
   })
 
