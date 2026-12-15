@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit configuration from agentic-engineering-standards (templates/coderabbit.yaml).
 # CodeRabbit reviews only pull requests to the default branch: no base_branches below, so
-# ticket pull requests into story branches are reviewed by /review and CI only
-# (standards/delivery.md, Review and merge flow).
+# ticket pull requests into story branches are reviewed by the factory and CI only
+# (standards/delivery.md, Review and merge).
 # Project rules: AGENTS.md files, read natively as code guidelines. path_instructions only list
 # what blocks a merge and must never contradict those files.
 language: en-US
@@ -11,8 +11,8 @@ tone_instructions: >-
   break isolation between tenants, or lose data.
 
 reviews:
-  # chill: Critical, Major and Minor findings, no trivial ones. /coderabbit stops when no
-  # Critical or Major thread is open on the reviewed head.
+  # chill: Critical, Major and Minor findings, no trivial ones. The factory fixes the Critical and
+  # Major ones of the final pull request, 2 rounds at most (docs/factory.md).
   profile: chill
   # Request changes on blocking findings; approve once they are resolved, the latest commit is
   # reviewed and pre-merge checks pass.
@@ -21,13 +21,13 @@ reviews:
   high_level_summary: true
   # Summary in the walkthrough comment, never in the description (it becomes the squash commit).
   high_level_summary_in_walkthrough: true
-  # "CodeRabbit" check on each reviewed commit: /coderabbit waits on it.
+  # "CodeRabbit" check on each reviewed commit: the factory waits on it.
   commit_status: true
   fail_commit_status: true
   auto_review:
     enabled: true
     drafts: false
-    # Never pause: the /coderabbit loop is bounded (5 rounds) and a paused review stalls it.
+    # Never pause: the loop of the factory is bounded (2 rounds) and a paused review stalls it.
     auto_pause_after_reviewed_commits: 0
   path_filters:
     - '!**/*.lock'

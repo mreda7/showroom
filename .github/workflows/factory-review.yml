@@ -1,5 +1,5 @@
 # Software factory: reviews each ticket pull request after its CI, and fixes it when it is red.
-# From agentic-engineering-standards (docs/factory.md). Pin both `uses` to the same commit.
+# From agentic-engineering-standards (docs/factory.md). Pin both `uses` to the same version.
 #
 # Variables: FACTORY_APP_CLIENT_ID and FACTORY_APP_SLUG, of the GitHub App of the factory.
 # Secrets: CLAUDE_CODE_OAUTH_TOKEN, FACTORY_APP_PRIVATE_KEY, and LINEAR_API_KEY (Read permission, limited to
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   review:
     if: github.event.workflow_run.head_repository.full_name == github.repository
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-review.yml@5cc52d6959b901f1172a527f7b40b2cf956cdfa2 # v0.6.0-dev
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-review.yml@974aa0c9b44b750a2f6384a6def8405727c28e21 # v0.6.0
     permissions:
       contents: read
       actions: read
@@ -38,7 +38,7 @@ jobs:
   fix:
     needs: review
     if: needs.review.outputs.fix != ''
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-fix.yml@5cc52d6959b901f1172a527f7b40b2cf956cdfa2 # v0.6.0-dev
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-fix.yml@974aa0c9b44b750a2f6384a6def8405727c28e21 # v0.6.0
     permissions:
       contents: read
       actions: read

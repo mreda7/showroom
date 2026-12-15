@@ -3,6 +3,8 @@
 # - An agent pull request (label agent:*) must have an "## Assumptions" section.
 # - A migration that matches a destructive pattern (agentic.config.json migrations) needs the
 #   label "approved:destructive-migration", added by a human.
+# - A final pull request of the factory that keeps a blocking finding needs the label
+#   "approved:factory-decisions", added by a human.
 name: Agentic PR checks
 
 on:
@@ -11,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   assumptions:
@@ -28,6 +31,21 @@ jobs:
             echo "::error::Agent pull request without an '## Assumptions' section (standards/autonomy.md)."
             exit 1
           fi
+
+  decisions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: A blocking finding kept by the factory needs a human approval label
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          grep -qF '<!-- factory: blocking decision -->' <<<"$BODY" || { echo "No blocking decision."; exit 0; }
+          if jq -e 'index("approved:factory-decisions")' <<<"$LABELS" >/dev/null; then
+            echo "Approved by label."; exit 0
+          fi
+          echo "::error::Read the decisions in the description, then add the label 'approved:factory-decisions'."
+          exit 1
 
   destructive-migrations:
     runs-on: ubuntu-latest

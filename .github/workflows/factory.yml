@@ -1,0 +1,51 @@
+# Software factory: starts the ready tickets of the stories in Todo or In Progress, and opens the final pull request
+# of each story. From agentic-engineering-standards (docs/factory.md). Variables and secrets: factory-review.yml.
+# Each run reads everything again, so any event may start it. The summary of a run says where each ticket is.
+name: Factory
+
+on:
+  # By hand: Actions > Factory > Run workflow.
+  workflow_dispatch:
+  # A pull request merged into a story branch can free tickets, or finish the story.
+  pull_request:
+    types: [closed]
+    branches: ['story/**']
+  # A session of a ticket or a round of CodeRabbit fixes failed: it counts towards the stop.
+  workflow_run:
+    workflows: [Factory ticket, Factory CodeRabbit]
+    types: [completed]
+  # CodeRabbit reviewed a final pull request.
+  pull_request_review:
+    types: [submitted]
+  # A change of status in Linear, through the relay linear-to-factory, or by hand.
+  # Safety net, every hour: a missed event, a project without the relay, and CodeRabbit when its check passes
+  # without a review (rate limit).
+  schedule:
+    - cron: '7 * * * *'
+
+permissions: {}
+
+# Two runs at once would start the same ticket twice. Events close together make one more run, not one each.
+concurrency:
+  group: factory
+  cancel-in-progress: false
+
+jobs:
+  start:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success') &&
+      (github.event_name != 'pull_request_review' || (github.event.review.user.login == 'coderabbitai[bot]' &&
+        github.event.pull_request.base.ref == github.event.repository.default_branch &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@974aa0c9b44b750a2f6384a6def8405727c28e21 # v0.6.0
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: write
+    with:
+      client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+    secrets:
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
