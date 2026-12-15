@@ -15,7 +15,6 @@ import { openDatabase, rollBackAfter } from './support/database'
 
 const BUCKET = 'raw-uploads'
 const OTHER_BUCKET = 'garage-logos'
-const HOUR = 3_600_000
 
 // A 1 × 1 transparent PNG: the content does not matter, only the age and the bucket.
 const PNG = Uint8Array.from(
