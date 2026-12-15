@@ -397,6 +397,28 @@ test('a restored photo that Storage cannot sign for now is kept, with a retry', 
   expect(next()).toBeEnabled()
 })
 
+test('after a failed restore, the network coming back restores the photos and enables "Continuer"', async () => {
+  storeDraft({ photos: storedPhotos(1) })
+  server.answerNextRawSign({ status: 500, body: { statusCode: '500', message: 'Internal' } })
+  open('/vehicules/nouveau')
+  await findTitle('Nouveau véhicule')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de récupérer vos photos.')
+
+  setOnline(false)
+  act(() => {
+    window.dispatchEvent(new Event('offline'))
+  })
+  setOnline(true)
+  act(() => {
+    window.dispatchEvent(new Event('online'))
+  })
+
+  await waitFor(() => {
+    expect(tiles()).toHaveLength(1)
+  })
+  expect(next()).toBeEnabled()
+})
+
 test('offline, the restored photos wait for the network', async () => {
   storeDraft({ photos: storedPhotos(1) })
   setOnline(false)

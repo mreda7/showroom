@@ -105,6 +105,8 @@ export function NewVehiclePhotos({
           ? [{ id, path, previewUrl: signed.url, status: 'uploaded' as const }]
           : [],
       )
+      // A rerun after going back online restores without a click on "Réessayer".
+      setRestoreFailed(false)
       setGoneCount(photos.length - kept.length)
       changePhotos(kept)
     })
