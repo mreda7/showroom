@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   ticket:
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-ticket.yml@f49d367fbae661f22d8b4991e6b7ead19827eefe # v0.7.0
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-ticket.yml@692fd91242bd7cc4c510cdb86164da41fecbd976 # v0.7.1
     permissions:
       contents: read
       pull-requests: read
