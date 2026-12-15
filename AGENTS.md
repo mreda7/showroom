@@ -2,12 +2,11 @@
 
 Web application for car dealers, with a French user interface. Stack: React, Vite, TypeScript,
 Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage); Vercel and Sentry. Preview and
-production are separate: [docs/environments.md](docs/environments.md). Edge Functions come with
-later tickets.
+production are separate: [docs/environments.md](docs/environments.md). The only Edge Function is
+the relay of the software factory, `supabase/functions/linear-to-factory/`.
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
-(skills `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`,
-`plan-prd`).
+(skills `spec`, `discovery`, `plan-prd`; the software factory runs the tickets in GitHub Actions).
 Machine settings: `agentic.config.json`.
 
 ## Map
@@ -23,12 +22,12 @@ Machine settings: `agentic.config.json`.
 | `src/lib/supabase.ts` | Browser Supabase client.                                                               |
 | `src/lib/account.ts`  | Calls to the auth server (Google: `google.ts`). Never reveals if an account exists.    |
 | `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser.  |
-| `supabase/`           | Configuration of the local stack, `migrations/` and `templates/` of the emails.        |
+| `supabase/`           | Local stack config, `migrations/`, email `templates/`, `functions/` (the relay).       |
 | `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.          |
 | `e2e/`                | Playwright tests, on the production build. `acceptance/` is locked.                    |
 | `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.     |
 | `vercel.json`         | Build, fallback to `index.html`, and security headers (CSP) of the deployed app.       |
-| `.github/workflows/`  | `ci.yml`, `database.yml`; copied: `agentic-pr-checks.yml`, `factory-review.yml`.       |
+| `.github/workflows/`  | `ci.yml`, `database.yml`; copied: `agentic-pr-checks.yml` and the `factory*.yml`.      |
 
 ## Commands
 
@@ -67,8 +66,8 @@ per Playwright version. They build the application for the local stack and serve
 - Import from `src/` with the `@/` alias.
 - GitHub Actions are pinned to a full commit SHA, with the version as a comment. Workflows have
   `contents: read`, never use `pull_request_target`, and pass event text (title, body, branch name)
-  through `env`, never directly in a `run` script. Only `factory-review.yml` writes: comments and
-  statuses.
+  through `env`, never directly in a `run` script. Only the factory writes: `factory-review.yml`
+  comments and statuses, `factory.yml` starts workflows, and the others push through the GitHub App.
 
 ## Planning identifiers
 

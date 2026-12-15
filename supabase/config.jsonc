@@ -58,4 +58,7 @@
 
   // Local log explorer: not used, and the slowest service to start.
   "analytics": { "enabled": false },
+
+  // The relay of the software factory: Linear sends no Supabase key, the function checks its signature.
+  "functions": { "linear-to-factory": { "verify_jwt": false } },
 }

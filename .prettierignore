@@ -9,3 +9,4 @@ pnpm-lock.yaml
 .claude/settings.json
 .github/pull_request_template.md
 .github/workflows/agentic-pr-checks.yml
+supabase/functions/linear-to-factory/

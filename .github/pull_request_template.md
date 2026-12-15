@@ -10,7 +10,7 @@ Closes <TRACKER-ID>
 
 ## Review
 
-<The /review report: reviewers run, findings fixed, dismissed, not fixed.>
+<Where the review is: the check `review` and its comment, for a ticket.>
 
 ## Assumptions
 
