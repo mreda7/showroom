@@ -161,16 +161,25 @@ create trigger grant_trial_credit
   for each row execute function public.grant_trial_credit();
 
 -- Backfill: the users verified before the trigger.
-insert into public.trial_claims (email_hash)
-select encode(sha256(convert_to(
-  coalesce(public.canonical_email(email), lower(btrim(email, E' \t\n\v\f\r'))), 'UTF8'
-)), 'hex')
-from auth.users
-where email_confirmed_at is not null and email is not null
-on conflict do nothing;
-
+-- One trial per mailbox: the account verified first, and only for the emails claimed here.
+with verified as (
+  select distinct on (email_hash) id, email_hash
+  from (
+    select id, email_confirmed_at, encode(sha256(convert_to(
+      coalesce(public.canonical_email(email), lower(btrim(email, E' \t\n\v\f\r'))), 'UTF8'
+    )), 'hex') as email_hash
+    from auth.users
+    where email_confirmed_at is not null and email is not null
+  ) as hashed
+  order by email_hash, email_confirmed_at, id
+),
+claimed as (
+  insert into public.trial_claims (email_hash)
+  select email_hash from verified
+  on conflict do nothing
+  returning email_hash
+)
 insert into public.credit_ledger (user_id, amount, source, reason, reference)
-select id, 1, 'trial', 'grant', 'trial:' || id
-from auth.users
-where email_confirmed_at is not null and email is not null
+select verified.id, 1, 'trial', 'grant', 'trial:' || verified.id
+from verified join claimed using (email_hash)
 on conflict (reference) do nothing;
