@@ -1,14 +1,15 @@
 name: Database
 
-# Applies the migrations to the hosted projects, once a human approved the run: preview from a pull
-# request to `main`, to try it by hand, and production after the merge. Setup: docs/environments.md.
+# Applies the migrations to the hosted projects, then deploys the Edge Functions, once a human approved
+# the run: preview from a pull request to `main`, to try it by hand, and production after the merge.
+# Setup: docs/environments.md.
 on:
   pull_request:
     branches: [main]
-    paths: ['supabase/migrations/**']
+    paths: ['supabase/migrations/**', 'supabase/functions/**']
   push:
     branches: [main]
-    paths: ['supabase/migrations/**']
+    paths: ['supabase/migrations/**', 'supabase/functions/**']
 
 permissions:
   contents: read
@@ -66,3 +67,17 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: pnpm exec supabase db push --remote --yes
+      # After the migrations: a function may use a table or a bucket that they create. The relay of the
+      # factory runs on production only, the project of the Linear webhook. A folder that starts with
+      # `_` holds shared code, not a function.
+      - name: Deploy the Edge Functions
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          for dir in supabase/functions/*/; do
+            name=$(basename "$dir")
+            [[ "$name" == _* ]] && continue
+            [[ "$name" == linear-to-factory && "$GITHUB_EVENT_NAME" == pull_request ]] && continue
+            pnpm exec supabase functions deploy "$name" --use-api --yes
+          done
