@@ -1,5 +1,5 @@
 // Relay from Linear to the factory: a Linear webhook says that an issue changed status, and this starts the
-// workflow Factory of the GitHub repository. Linear cannot call GitHub itself: its webhook sends no token.
+// launcher (factory.yml) of the GitHub repository. Linear cannot call GitHub itself: its webhook sends no token.
 // From agentic-engineering-standards (docs/factory.md § Linear relay).
 
 export type Env = {
@@ -35,10 +35,15 @@ export async function relay(request: Request, env: Env, now = Date.now(), call =
   }
   const event = JSON.parse(body);
   if (Math.abs(now - Number(event.webhookTimestamp)) > 60_000) return new Response("too old", { status: 401 });
-  // A change of status of an issue. The factory reads everything again: no need to know which one.
-  if (event.type !== "Issue" || event.action !== "update" || !event.updatedFrom?.stateId) {
+  // A change of status that can start work: to Todo (a go), or to Done or Canceled (a blocker lifted). The moves
+  // to In Progress and In Review come from the pipelines themselves: no need to start the launcher for them.
+  const state = event.data?.state;
+  if (event.type !== "Issue" || event.action !== "update" || !event.updatedFrom?.stateId ||
+    !["unstarted", "completed", "canceled"].includes(state?.type)) {
     return new Response("ignored");
   }
+  // For the name of the run only: the factory reads everything again.
+  const why = `${event.data.identifier ?? "an issue"} ${state.name ?? state.type}`.slice(0, 80);
   const answer = await call(
     `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/factory.yml/dispatches`,
     {
@@ -48,7 +53,7 @@ export async function relay(request: Request, env: Env, now = Date.now(), call =
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      body: JSON.stringify({ ref: env.GITHUB_REF || "main" }),
+      body: JSON.stringify({ ref: env.GITHUB_REF || "main", inputs: { why } }),
     },
   );
   // Not 200: Linear delivers again later.

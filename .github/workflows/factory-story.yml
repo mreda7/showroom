@@ -7,8 +7,8 @@
 # The project also needs the action .github/actions/factory-setup, which installs it.
 name: Software factory
 
-# factory.yml finds the pipeline of a story by this name: do not change it.
-run-name: Software factory · ${{ inputs.story }}
+# factory.yml finds the pipeline of a story by this name, "Software factory · ABC-12", then what it does: keep it.
+run-name: Software factory · ${{ inputs.story }}${{ inputs.what && format(' · {0}', inputs.what) || '' }}
 
 on:
   workflow_dispatch:
@@ -16,6 +16,9 @@ on:
       story:
         description: Linear identifier of the story, in upper case (ABC-12)
         required: true
+      what:
+        description: What the run does, for its name only (build 3 tickets, final pull request); the launcher sets it
+        required: false
 
 permissions: {}
 
@@ -26,7 +29,7 @@ concurrency:
 jobs:
   pipeline:
     name: Story
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story.yml@650eba4b676b4803a557e2d7562230df46d3d5d6 # v0.8.3
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story.yml@a9f5cc1ca0163102f867f369f2264c038787258f # v0.9.0
     permissions:
       contents: read
       pull-requests: write
