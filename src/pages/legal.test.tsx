@@ -101,6 +101,24 @@ test('the privacy notice lists each processor with its location', async () => {
   }
 })
 
+test('the privacy notice gives the retention of the credits and of the trial claims', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  const section = screen.getByRole('heading', { name: 'Durée de conservation' }).closest('section')
+  if (!section) throw new Error('The retention section is missing')
+  const items = within(section)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+  expect(items).toContainEqual(
+    expect.stringMatching(/historique des crédits.*sans lien avec (le|votre) compte.*10 ans/i),
+  )
+  expect(items).toContainEqual(
+    expect.stringMatching(/empreinte de (l’|votre )adresse email.*3 ans.*second essai gratuit/i),
+  )
+})
+
 test('the legal notice identifies a company', async () => {
   published.publisher = COMPANY
   open('/mentions-legales')
