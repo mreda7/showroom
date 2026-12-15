@@ -26,14 +26,14 @@ function expectOnlyActiveTab(name: string) {
 }
 
 test.each([
-  ['/vehicules/nouveau', 'Nouveau véhicule', 'Nouveau véhicule'],
-  ['/vehicules', 'Mes véhicules', 'Mes véhicules & profil'],
-])('%s opens the page "%s"', async (address, title, activeTab) => {
+  ['/vehicules/nouveau', 'Nouveau véhicule', 'Nouveau véhicule', '1 à 4 photos du véhicule.'],
+  ['/vehicules', 'Mes véhicules', 'Mes véhicules & profil', 'Bientôt disponible.'],
+])('%s opens the page "%s"', async (address, title, activeTab, content) => {
   open(address)
 
   expect(await findHeading()).toHaveTextContent(title)
   expect(document.title).toBe(`${title} · ShowroomFlash`)
-  expect(screen.getByText('Bientôt disponible.')).toBeVisible()
+  expect(screen.getByText(content)).toBeVisible()
   expectOnlyActiveTab(activeTab)
 })
 
