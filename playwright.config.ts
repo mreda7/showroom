@@ -20,6 +20,8 @@ export default defineConfig({
     locale: 'fr-FR',
     // Uploaded by CI and public: tests only use fictitious data.
     trace: 'retain-on-failure',
+    // The last screen of each test.
+    screenshot: { mode: 'on', fullPage: true },
   },
   webServer: {
     command: 'pnpm build && pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort',

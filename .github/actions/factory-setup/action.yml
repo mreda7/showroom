@@ -1,0 +1,22 @@
+name: Set up the project
+description: Installs the project, a browser and the local Supabase stack, for the end-to-end tests and the factory.
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - shell: bash
+      run: pnpm exec playwright install --with-deps --only-shell chromium
+    # Linux may give these ports of the local stack to an outgoing connection, such as a download.
+    - shell: bash
+      run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+    # With the mailbox: the tests read the emails. The output holds the keys of the stack, and this log
+    # is public: only errors are shown.
+    - shell: bash
+      run: pnpm db:start --exclude studio,postgres-meta,imgproxy,edge-runtime,realtime,storage-api > /dev/null

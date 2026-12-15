@@ -51,6 +51,12 @@ reviews:
           generated files, unless the description justifies the size.
         - Agent pull requests list their decisions in an "Assumptions" section; check each one
           is consistent with the AGENTS.md rules and the existing code.
+        - Report a rare case only if it can lose data, expose a secret or break the main journey,
+          and propose a fix in the code. Never ask to document one.
+    - path: '**/*.md'
+      instructions: |
+        Documentation is short and for humans. Report what is wrong or contradictory. Never ask to
+        add a rare case, a recovery procedure for one, or a detail that the code already shows.
 
 knowledge_base:
   code_guidelines:
