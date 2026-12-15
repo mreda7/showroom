@@ -178,6 +178,27 @@ The client secret is only in Supabase: never in a `VITE_*` variable, in this rep
 Check it on a phone, in preview: a first sign-in asks for the name of the garage, a later one opens the
 application, and a cancellation returns to the form with "Connexion avec Google annulée."
 
+### 8. Pre-fill of make and model
+
+The function `prefill-vehicle` sends the first photo of a vehicle to OpenAI. Without its key, it answers
+without suggestion, and the form works as before.
+
+1. Create one OpenAI API key for each environment, in a project with **Data retention** at its
+   minimum. Check that OpenAI is listed in `src/legal/processors.ts` with the terms of the account.
+2. Set it in the Supabase project of that environment, typing the key at the prompt. The command line
+   never shows it:
+
+   ```bash
+   read -rs OPENAI_API_KEY && export OPENAI_API_KEY
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'OPENAI_API_KEY=%s\n' "$OPENAI_API_KEY")
+   unset OPENAI_API_KEY
+   ```
+
+The key is only an Edge Function secret: never in a `VITE_*` variable, in this repository or in GitHub.
+Never set `VISION_PROVIDER` on a hosted project: it is for the local stack only. Before changing the
+model, run `evals/prefill` ([README](../evals/prefill/README.md)).
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
