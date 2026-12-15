@@ -12,7 +12,7 @@ const MAX_BYTES = 2_097_152
 
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0))
 const be16 = (value: number) => [(value >> 8) & 0xff, value & 0xff]
-const be32 = (value: number) => [(value >>> 24) & 0xff, ...be16(value >>> 16), ...be16(value)]
+const be32 = (value: number) => [...be16(value >>> 16), ...be16(value)]
 const le16 = (value: number) => [value & 0xff, (value >> 8) & 0xff]
 const le24 = (value: number) => [...le16(value), (value >> 16) & 0xff]
 const le32 = (value: number) => [...le16(value), ...le16(value >>> 16)]
