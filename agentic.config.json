@@ -14,6 +14,7 @@
     }
   },
   "reviewChecklists": "docs/agents",
+  "notify": ["mreda7"],
   "migrations": {
     "paths": ["**/migrations/**/*.sql"],
     "destructivePatterns": [
