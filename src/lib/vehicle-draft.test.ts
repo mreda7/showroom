@@ -1,12 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
-import {
-  clearDraft,
-  DRAFT_KEY,
-  openDraft,
-  saveDraft,
-  type VehicleDraft,
-} from '@/lib/vehicle-draft'
+import { clearDraft, DRAFT_KEY, openDraft, saveDraft, type VehicleDraft } from '@/lib/vehicle-draft'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const USER_ID = 'fictitious-user'
