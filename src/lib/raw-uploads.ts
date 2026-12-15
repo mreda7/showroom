@@ -1,4 +1,9 @@
-import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
+import {
+  FunctionsFetchError,
+  FunctionsHttpError,
+  StorageApiError,
+  type SupabaseClient,
+} from '@supabase/supabase-js'
 
 const BUCKET = 'raw-uploads'
 
@@ -51,15 +56,26 @@ export async function deleteRawPhoto(client: SupabaseClient, path: string): Prom
 /** Long enough to load the thumbnail, short enough to be useless once copied. */
 const SIGNED_URL_SECONDS = 60
 
-/** A short-lived address of a stored photo, or nothing when the photo is gone or unreachable. */
-export async function signRawPhoto(
-  client: SupabaseClient,
-  path: string,
-): Promise<string | undefined> {
+export type SignedRawPhoto =
+  | { result: 'signed'; url: string }
+  /** Storage answers that the object does not exist: the cleanup of old uploads removed it. */
+  | { result: 'gone' }
+  /** Any other failure (network, server, session): the photo may still exist. */
+  | { result: 'unreachable' }
+
+/** A short-lived address of a stored photo, or why there is none. */
+export async function signRawPhoto(client: SupabaseClient, path: string): Promise<SignedRawPhoto> {
   try {
-    const { data } = await client.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS)
-    return data?.signedUrl ?? undefined
+    const { data, error } = await client.storage
+      .from(BUCKET)
+      .createSignedUrl(path, SIGNED_URL_SECONDS)
+    if (data?.signedUrl) return { result: 'signed', url: data.signedUrl }
+    // Storage answers a missing object with the code 404, in the body or as the status.
+    if (error instanceof StorageApiError && (error.status === 404 || error.statusCode === '404')) {
+      return { result: 'gone' }
+    }
+    return { result: 'unreachable' }
   } catch {
-    return undefined
+    return { result: 'unreachable' }
   }
 }

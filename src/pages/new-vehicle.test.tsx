@@ -374,6 +374,27 @@ test('a restored photo whose file is gone is dropped', async () => {
     expect(tiles()).toHaveLength(1)
   })
   expect(stored()?.photos).toEqual([{ id: photoId(2), path: photoPath(2) }])
+  expect(screen.getByText('Une photo n’existe plus, ajoutez-la de nouveau.')).toBeVisible()
+})
+
+test('a restored photo that Storage cannot sign for now is kept, with a retry', async () => {
+  storeDraft({ photos: storedPhotos(2) })
+  server.answerNextRawSign({ status: 500, body: { statusCode: '500', message: 'Internal' } })
+  open('/vehicules/nouveau')
+  await findTitle('Nouveau véhicule')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de récupérer vos photos.')
+  expect(next()).toBeDisabled()
+  expect(stored()?.photos).toEqual(storedPhotos(2))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+  await waitFor(() => {
+    expect(tiles()).toHaveLength(2)
+  })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(stored()?.photos).toEqual(storedPhotos(2))
+  expect(next()).toBeEnabled()
 })
 
 test('offline, the restored photos wait for the network', async () => {

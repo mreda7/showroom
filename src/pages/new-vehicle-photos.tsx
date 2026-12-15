@@ -15,6 +15,10 @@ import { DECORS, type VehicleDraft } from '@/lib/vehicle-draft'
 
 const OFFLINE =
   'Vous êtes hors ligne. Les photos seront envoyées quand vous réessaierez, une fois connecté.'
+const GONE = (count: number) =>
+  count === 1
+    ? 'Une photo n’existe plus, ajoutez-la de nouveau.'
+    : `${count} photos n’existent plus, ajoutez-les de nouveau.`
 
 interface NewVehiclePhotosProps {
   draft: VehicleDraft
@@ -29,7 +33,8 @@ const keptPhotos = (photos: DraftPhoto[]) =>
   photos.flatMap(({ id, path, status }) => (status === 'uploaded' && path ? [{ id, path }] : []))
 
 /** Why "Continuer" is disabled, or nothing. */
-function blocker(photos: DraftPhoto[] | undefined): string | undefined {
+function blocker(photos: DraftPhoto[] | undefined, restoreFailed: boolean): string | undefined {
+  if (restoreFailed) return 'Réessayez la récupération des photos.'
   if (!photos) return 'Attendez la récupération des photos.'
   if (photos.some(({ status }) => status === 'failed')) {
     return 'Réessayez ou retirez la photo en échec.'
@@ -60,6 +65,9 @@ export function NewVehiclePhotos({
   const [photos, setPhotos] = useState<DraftPhoto[] | undefined>(() =>
     stored.length === 0 ? [] : undefined,
   )
+  const [restoreFailed, setRestoreFailed] = useState(false)
+  const [restoreAttempt, setRestoreAttempt] = useState(0)
+  const [goneCount, setGoneCount] = useState(0)
 
   useEffect(() => {
     if (focusHeading) heading.current?.focus()
@@ -82,23 +90,30 @@ export function NewVehiclePhotos({
       stored.map(async ({ id, path }) => ({
         id,
         path,
-        previewUrl: await signRawPhoto(supabase, path),
+        signed: await signRawPhoto(supabase, path),
       })),
-    ).then((signed) => {
+    ).then((photos) => {
       if (!isCurrent) return
-      // A photo that cannot be signed is gone: the cleanup of old uploads removed it.
-      changePhotos(
-        signed.flatMap((photo) =>
-          photo.previewUrl ? [{ ...photo, status: 'uploaded' as const }] : [],
-        ),
+      // A photo that may still exist is never dropped: the draft stays as it is until a retry.
+      if (photos.some(({ signed }) => signed.result === 'unreachable')) {
+        setRestoreFailed(true)
+        return
+      }
+      // A photo that Storage no longer holds is gone: the cleanup of old uploads removed it.
+      const kept = photos.flatMap(({ id, path, signed }) =>
+        signed.result === 'signed'
+          ? [{ id, path, previewUrl: signed.url, status: 'uploaded' as const }]
+          : [],
       )
+      setGoneCount(photos.length - kept.length)
+      changePhotos(kept)
     })
     return () => {
       isCurrent = false
     }
-  }, [isRestoring, isOnline, stored, changePhotos])
+  }, [isRestoring, isOnline, stored, changePhotos, restoreAttempt])
 
-  const reason = blocker(photos)
+  const reason = blocker(photos, restoreFailed)
 
   return (
     <Page
@@ -110,6 +125,9 @@ export function NewVehiclePhotos({
       <p className="text-muted-foreground">{`1 à ${limit} photos du véhicule.`}</p>
       <div role="status">
         {!isOnline && <p className="rounded-xl border bg-raised p-4 text-sm">{OFFLINE}</p>}
+        {goneCount > 0 && (
+          <p className="rounded-xl border bg-raised p-4 text-sm">{GONE(goneCount)}</p>
+        )}
       </div>
 
       {photos ? (
@@ -120,6 +138,23 @@ export function NewVehiclePhotos({
           userId={draft.userId}
           onChange={changePhotos}
         />
+      ) : restoreFailed ? (
+        <div className="space-y-4">
+          <p role="alert" className="text-destructive">
+            Impossible de récupérer vos photos.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="card"
+            onClick={() => {
+              setRestoreFailed(false)
+              setRestoreAttempt((count) => count + 1)
+            }}
+          >
+            Réessayer
+          </Button>
+        </div>
       ) : (
         <p role="status" className="text-muted-foreground">
           Récupération des photos…

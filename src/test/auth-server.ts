@@ -123,6 +123,7 @@ export function startAuthServer() {
   creditRequests.length = 0
   let creditAnswer = credits({ trial: 1 })
   const missingRawObjects = new Set<string>()
+  const rawSignAnswers: Answer[] = []
   const rawUploadAnswers: Answer[] = []
   let rawDeleteAnswer: Answer = { status: 200, body: [] }
   let answer: Answer = { status: 200, body: {} }
@@ -197,6 +198,8 @@ export function startAuthServer() {
       const object = decodeURIComponent(rawSigned[1])
       const { expiresIn } = JSON.parse(String(init?.body)) as { expiresIn: unknown }
       rawSignRequests.push({ path: object, expiresIn })
+      const next = rawSignAnswers.shift()
+      if (next) return respond(next)
       // As Storage, for an object that is gone.
       if (missingRawObjects.has(object)) {
         return respond({
@@ -279,6 +282,10 @@ export function startAuthServer() {
     /** Storage no longer holds this object of `raw-uploads`: signing it fails. */
     forgetRawObject: (path: string) => {
       missingRawObjects.add(path)
+    },
+    /** The answer of Storage to the next signed URL of `raw-uploads`, once. */
+    answerNextRawSign: (next: Answer) => {
+      rawSignAnswers.push(next)
     },
     /** The answer of Storage to a signed URL. By default, it gives one. */
     answerSign: (next: Answer) => {
