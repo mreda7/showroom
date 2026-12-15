@@ -48,6 +48,14 @@ test('the CSP connects only to the application, the declared projects and the er
   ])
 })
 
+test('the CSP shows images only from the application and the declared projects', () => {
+  expect(csp.get('img-src')).toEqual([
+    "'self'",
+    `https://${SUPABASE_HOSTS.preview}`,
+    `https://${SUPABASE_HOSTS.production}`,
+  ])
+})
+
 test('the other security headers are set', () => {
   expect(headers.get('Strict-Transport-Security')).toMatch(/^max-age=\d{8}/)
   expect(headers.get('X-Content-Type-Options')).toBe('nosniff')

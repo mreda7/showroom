@@ -59,6 +59,10 @@
   // Local log explorer: not used, and the slowest service to start.
   "analytics": { "enabled": false },
 
-  // The relay of the software factory: Linear sends no Supabase key, the function checks its signature.
-  "functions": { "linear-to-factory": { "verify_jwt": false } },
+  "functions": {
+    // The relay of the software factory: Linear sends no Supabase key, the function checks its signature.
+    "linear-to-factory": { "verify_jwt": false },
+    // The gateway checks the token, then the function checks that it belongs to a user.
+    "garage-logo": { "verify_jwt": true },
+  },
 }
