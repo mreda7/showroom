@@ -3,7 +3,8 @@
 Web application for car dealers, with a French user interface. Stack: React, Vite, TypeScript,
 Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage); Vercel and Sentry. Preview and
 production are separate: [docs/environments.md](docs/environments.md). Edge Functions live in
-`supabase/functions/`; `linear-to-factory` is the relay of the software factory.
+`supabase/functions/`; `linear-to-factory` is the relay of the software factory, and `garage-logo`
+stores the logo of a garage in the private bucket `garage-logos` (read it through a signed URL).
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
 (skills `spec`, `discovery`, `plan-prd`; the software factory runs the tickets in GitHub Actions).
