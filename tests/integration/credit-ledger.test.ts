@@ -92,7 +92,7 @@ const trialOf = (userId: string) => ({
   source: 'trial',
   reason: 'grant',
   expires_at: null,
-  reference: `trial:${userId}`,
+  reference: expect.stringMatching(/^trial:/) as string,
   vehicle_id: null,
   created_at: expect.any(Date) as Date,
 })
@@ -292,7 +292,7 @@ describe('one trial per email', () => {
 
     const trials = [...(await readEntries(one.id)), ...(await readEntries(two.id))]
     expect(trials).toHaveLength(1)
-    expect(trials[0]?.reference).toBe(`trial:${one.id}`)
+    expect(trials[0]?.user_id).toBe(one.id)
   })
 
   test.each([
@@ -472,7 +472,9 @@ describe('append-only', () => {
     const before = await readEntries(user.id)
 
     await expect(
-      rollBackAfter(db, () => db.query(sql, sql.includes('$1') ? [`trial:${user.id}`] : undefined)),
+      rollBackAfter(db, () =>
+        db.query(sql, sql.includes('$1') ? [before[0]?.reference] : undefined),
+      ),
     ).rejects.toMatchObject({ message: 'append_only' })
     expect(await readEntries(user.id)).toEqual(before)
   })
@@ -547,6 +549,8 @@ describe('deletion of the user', () => {
       [before.map((entry) => entry.id)],
     )
     expect(rows).toEqual(before.map((entry) => ({ ...entry, user_id: null })))
+    expect(rows.map((entry) => entry.source)).toContain('trial')
+    for (const entry of rows) expect(entry.reference).not.toContain(user.id)
     const anonymous = await db.query(
       'select count(*)::int as n from public.credit_balances where user_id is null',
     )
