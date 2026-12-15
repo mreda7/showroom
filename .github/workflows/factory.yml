@@ -1,10 +1,11 @@
 # Software factory: the launcher. Starts the pipeline of each story in Todo, In Progress or In Review that has work to
 # do and none running (factory-story.yml). From agentic-engineering-standards (docs/factory.md). Variables and
 # secrets: factory-story.yml. Each run reads everything again, so it may run any time.
-name: Factory
+# The relay and factory.py start it by its file name, factory.yml: the name below is only for humans.
+name: Software factory · launcher
 
 on:
-  # By hand: Actions > Factory > Run workflow. The Linear relay starts it too, at each change of status.
+  # By hand: Actions > Software factory · launcher > Run workflow. The Linear relay starts it too.
   workflow_dispatch:
   # Safety net, every hour: a missed event, a project without the relay, a human ticket done.
   schedule:
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   start:
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@b3ec0a5f4d9fe2ce8140e5658ef95bc7ee102858 # v0.8.0
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@3e753141f2570c1c2ec8a19391b081cc4e353ef7 # v0.8.1
     permissions:
       contents: read
       pull-requests: read
