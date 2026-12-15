@@ -523,6 +523,62 @@ describe('the handler, with a fake store', () => {
     expect(finished).toEqual([])
   })
 
+  test('a storage error releases the reservation, so that the draft can try again', async () => {
+    const release = vi.fn(async () => {})
+    const { store, finished } = fakeStore({
+      download: async () => {
+        throw new Error('storage down')
+      },
+      release,
+    })
+    const suggest = vi.fn()
+
+    const response = await handlePrefill(request(), store, { suggest })
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'unexpected' })
+    expect(release).toHaveBeenCalledWith(userId, draftId)
+    expect(finished).toEqual([])
+    expect(suggest).not.toHaveBeenCalled()
+  })
+
+  test('an error when storing the outcome leaves the attempt failed, not pending', async () => {
+    const outcomes: unknown[] = []
+    const { store } = fakeStore({
+      finish: async (_user, _draft, outcome) => {
+        outcomes.push(outcome)
+        if (outcomes.length === 1) throw new Error('database down')
+      },
+    })
+
+    const response = await handlePrefill(
+      request(),
+      store,
+      visionOf(async () => suggestion),
+    )
+
+    expect(response.status).toBe(500)
+    expect(outcomes.at(-1)).toEqual({
+      status: 'failed',
+      make_model: null,
+      body_style: null,
+      color: null,
+    })
+  })
+
+  test('a draft whose first call is still running gets a reason of the contract', async () => {
+    const suggest = vi.fn()
+    const { store } = fakeStore({
+      reserve: async () => ({ created: false, status: 'pending', make_model: null }),
+    })
+
+    const response = await handlePrefill(request(), store, { suggest })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ suggestion: null, reason: 'failed' })
+    expect(suggest).not.toHaveBeenCalled()
+  })
+
   test('a provider that ignores the deadline is cut at 4 s', async () => {
     vi.useFakeTimers()
     try {

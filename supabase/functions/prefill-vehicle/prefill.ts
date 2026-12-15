@@ -56,8 +56,9 @@ type ErrorCode =
   | 'method_not_allowed'
   | 'unexpected'
 
+// A draft whose first call is still running gets no suggestion: the contract has no `pending`.
 const REASONS = {
-  pending: 'pending',
+  pending: 'failed',
   failed: 'failed',
   timed_out: 'timeout',
   unavailable: 'unavailable',
@@ -152,24 +153,42 @@ export async function handlePrefill(
     }
     if (!reservation.created) return answer(reservation.status, reservation.make_model)
 
-    const photo = await store.download(path)
-    if (!photo) {
-      await store.release(userId, draftId)
-      return fail('photo_not_found', 404)
-    }
+    // From here the row is `pending`: an error must not leave it so, or the draft is never analysed.
+    let asked = false
+    try {
+      const photo = await store.download(path)
+      if (!photo) {
+        await store.release(userId, draftId)
+        return fail('photo_not_found', 404)
+      }
 
-    const result = await ask(vision, photo)
-    const suggestion = 'suggestion' in result ? result.suggestion : null
-    await store.finish(userId, draftId, {
-      status: result.status,
-      make_model: suggestion?.make_model ?? null,
-      body_style: suggestion?.body_style ?? null,
-      color: suggestion?.color ?? null,
-    })
-    if (result.status !== 'succeeded') {
-      console.error(JSON.stringify({ error: REASONS[result.status], status: 200 }))
+      asked = true
+      const result = await ask(vision, photo)
+      const suggestion = 'suggestion' in result ? result.suggestion : null
+      await store.finish(userId, draftId, {
+        status: result.status,
+        make_model: suggestion?.make_model ?? null,
+        body_style: suggestion?.body_style ?? null,
+        color: suggestion?.color ?? null,
+      })
+      if (result.status !== 'succeeded') {
+        console.error(JSON.stringify({ error: REASONS[result.status], status: 200 }))
+      }
+      return answer(result.status, suggestion?.make_model ?? null)
+    } catch (error) {
+      // Before the provider, the draft may try again; after it, the attempt counts as failed.
+      await (
+        asked
+          ? store.finish(userId, draftId, {
+              status: 'failed',
+              make_model: null,
+              body_style: null,
+              color: null,
+            })
+          : store.release(userId, draftId)
+      ).catch(() => {})
+      throw error
     }
-    return answer(result.status, suggestion?.make_model ?? null)
   } catch {
     // The error may name the user or the path: it is not logged.
     return fail('unexpected', 500)
