@@ -175,6 +175,12 @@ describe('trial grant', () => {
 
   test('the backfill gives one trial to each verified user, none to the others, and runs twice', async () => {
     const unconfirmed = await createUser(newTestEmail(), false)
+    // Two verified aliases of one mailbox: one trial between them.
+    const local = `harness${crypto.randomUUID().replaceAll('-', '')}`
+    const aliases = [
+      await createUser(`${local}@gmail.com`, true),
+      await createUser(`${local.slice(0, 3)}.${local.slice(3)}+pro@gmail.com`, true),
+    ]
     const directory = fileURLToPath(new URL('../../supabase/migrations/', import.meta.url))
     const file = readdirSync(directory).find((name) => name.endsWith('_credit_ledger.sql'))
     if (!file) throw new Error('The migration of credit_ledger is missing')
@@ -208,12 +214,23 @@ describe('trial grant', () => {
         { id: unconfirmed.id, trials: 0 },
       ].sort((a, b) => a.id.localeCompare(b.id))
 
+      const aliasTrials = async () => {
+        const { rows } = await db.query<{ n: number }>(
+          `select count(*)::int as n from public.credit_ledger
+          where source = 'trial' and user_id = any($1)`,
+          [aliases.map((user) => user.id)],
+        )
+        return rows
+      }
+
       expect(await count()).toEqual(expected)
+      expect(await aliasTrials()).toEqual([{ n: 1 }])
       const { rows: before } = await db.query('select count(*)::int as n from public.trial_claims')
 
       await db.query(backfill)
 
       expect(await count()).toEqual(expected)
+      expect(await aliasTrials()).toEqual([{ n: 1 }])
       expect((await db.query('select count(*)::int as n from public.trial_claims')).rows).toEqual(
         before,
       )
