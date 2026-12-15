@@ -65,5 +65,13 @@
     // The gateway checks the token, then the function checks that it belongs to a user.
     "garage-logo": { "verify_jwt": true },
     "raw-upload": { "verify_jwt": true },
+    "prefill-vehicle": { "verify_jwt": true },
+  },
+
+  // Secrets of the local Edge Functions only: hosted projects never read this file
+  // (https://supabase.com/docs/guides/local-development/cli/config#edge_runtime.secrets, 2026-12-15).
+  // The pre-fill answers "Peugeot 308" without network or key.
+  "edge_runtime": {
+    "secrets": { "VISION_PROVIDER": "simulated" },
   },
 }
