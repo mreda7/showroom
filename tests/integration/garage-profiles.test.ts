@@ -214,12 +214,8 @@ describe('access of the client', () => {
     expect(b.data).toEqual([ofB])
   })
 
-  test('A updates the name, the phone and the logo of their profile', async () => {
-    const values = {
-      garage_name: 'Garage A',
-      phone: '01 02 03 04 05',
-      logo_path: `${actors.userA.id}/logo.png`,
-    }
+  test('A updates the name and the phone of their profile', async () => {
+    const values = { garage_name: 'Garage A', phone: '01 02 03 04 05' }
     const { error } = await updateOfA(values)
 
     expect(error).toBeNull()
@@ -245,6 +241,8 @@ describe('access of the client', () => {
     ['stripe_customer_id', () => 'cus_forged'],
     ['utm', () => ({ source: 'forged' })],
     ['created_at', () => '2000-01-01T00:00:00Z'],
+    // Only the function garage-logo writes it, after it stored a checked image.
+    ['logo_path', () => `${actors.userA.id}/logo`],
   ])('A cannot update %s, alone or with an allowed column', async (column, forge) => {
     const alone = await updateOfA({ [column]: forge() })
     const together = await updateOfA({ garage_name: 'Forged', [column]: forge() })
@@ -280,12 +278,11 @@ describe('access of the client', () => {
   })
 
   test.each<[string, () => Partial<GarageProfile>]>([
-    ['null values', () => ({ garage_name: null, phone: null, logo_path: null })],
+    ['null values', () => ({ garage_name: null, phone: null })],
     ['a name of 1 character', () => ({ garage_name: 'é' })],
     ['a name of 80 characters', () => ({ garage_name: 'é'.repeat(80) })],
-    ['a phone of 1 character', () => ({ phone: '1' })],
-    ['a phone of 30 characters', () => ({ phone: '1'.repeat(30) })],
-    ['a logo path of 255 characters', () => ({ logo_path: `${ofA.user_id}/`.padEnd(255, 'a') })],
+    ['a mobile phone', () => ({ phone: '06 12 34 56 78' })],
+    ['a landline phone', () => ({ phone: '09 87 65 43 21' })],
   ])('accepts %s', async (_, values) => {
     const { error } = await updateOfA(values())
 
@@ -299,18 +296,69 @@ describe('access of the client', () => {
     ['a name that starts with a space', () => ({ garage_name: ' Garage' })],
     ['a name that ends with a no-break space', () => ({ garage_name: 'Garage ' })],
     ['an empty phone', () => ({ phone: '' })],
-    ['a phone of 31 characters', () => ({ phone: '1'.repeat(31) })],
-    ['an empty logo path', () => ({ logo_path: '' })],
-    ['a logo path under the prefix of B', () => ({ logo_path: `${ofB.user_id}/logo.png` })],
-    ['a logo path without the slash', () => ({ logo_path: `${ofA.user_id}logo.png` })],
-    ['a logo path with ..', () => ({ logo_path: `${ofA.user_id}/../${ofB.user_id}/logo.png` })],
-    ['a logo path of 256 characters', () => ({ logo_path: `${ofA.user_id}/`.padEnd(256, 'a') })],
+    ['a phone without spaces', () => ({ phone: '0612345678' })],
+    ['a phone with dots', () => ({ phone: '06.12.34.56.78' })],
+    ['an international phone', () => ({ phone: '+33 6 12 34 56 78' })],
+    ['a phone that starts with 00', () => ({ phone: '00 12 34 56 78' })],
+    ['a phone with a digit too many', () => ({ phone: '06 12 34 56 789' })],
+    ['a phone with a digit too few', () => ({ phone: '06 12 34 56 7' })],
+    ['a phone with a space around it', () => ({ phone: ' 06 12 34 56 78' })],
+    ['a phone with a line break after it', () => ({ phone: '06 12 34 56 78\n' })],
+    ['a phone with letters', () => ({ phone: '06 12 34 56 AB' })],
   ])('refuses %s', async (_, values) => {
     const { error } = await updateOfA(values())
 
     expect(error?.code).toBe('23514')
     await expectNothingChanged()
   })
+})
+
+describe('the logo path, as the function garage-logo writes it', () => {
+  const setLogoPath = (logoPath: string | null) =>
+    actors.admin
+      .from('garage_profiles')
+      .update({ logo_path: logoPath })
+      .eq('user_id', actors.userA.id)
+
+  afterAll(async () => {
+    const { error } = await setLogoPath(null)
+    if (error) throw error
+  })
+
+  test.each<[string, () => string | null]>([
+    ['null', () => null],
+    ['the fixed path of the owner', () => `${actors.userA.id}/logo`],
+  ])('accepts %s', async (_, logoPath) => {
+    const { error } = await setLogoPath(logoPath())
+
+    expect(error).toBeNull()
+    expect((await readProfile(actors.userA.id)).logo_path).toBe(logoPath())
+  })
+
+  test.each<[string, () => string]>([
+    ['an empty path', () => ''],
+    ['the path of B', () => `${actors.userB.id}/logo`],
+    ['another name', () => `${actors.userA.id}/logo.png`],
+    ['a path without the slash', () => `${actors.userA.id}logo`],
+    ['a path with ..', () => `${actors.userA.id}/../${actors.userB.id}/logo`],
+    ['a path with encoded dots', () => `${actors.userA.id}/%2e%2e/${actors.userB.id}/logo`],
+    ['a subfolder', () => `${actors.userA.id}/logo/logo`],
+  ])('refuses %s', async (_, logoPath) => {
+    await setLogoPath(null)
+    const { error } = await setLogoPath(logoPath())
+
+    expect(error?.code).toBe('23514')
+    expect((await readProfile(actors.userA.id)).logo_path).toBeNull()
+  })
+})
+
+test('the phone rule does not check the rows written before it', async () => {
+  const { rows } = await db.query<{ validated: boolean }>(
+    `select convalidated as validated from pg_constraint
+    where conrelid = 'public.garage_profiles'::regclass and pg_get_constraintdef(oid) like '%phone ~%'`,
+  )
+
+  expect(rows).toEqual([{ validated: false }])
 })
 
 test('two profiles cannot share a Stripe customer', async () => {
