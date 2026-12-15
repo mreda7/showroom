@@ -1,52 +1,28 @@
-# Software factory: starts the ready tickets of the stories in Todo or In Progress, and opens the final pull request
-# of each story. From agentic-engineering-standards (docs/factory.md). Variables and secrets: factory-review.yml.
-# Each run reads everything again, so any event may start it. The summary of a run says where each ticket is.
+# Software factory: the launcher. Starts the pipeline of each story in Todo, In Progress or In Review that has work to
+# do and none running (factory-story.yml). From agentic-engineering-standards (docs/factory.md). Variables and
+# secrets: factory-story.yml. Each run reads everything again, so it may run any time.
 name: Factory
 
 on:
-  # By hand: Actions > Factory > Run workflow.
+  # By hand: Actions > Factory > Run workflow. The Linear relay starts it too, at each change of status.
   workflow_dispatch:
-  # A pull request merged into a story branch can free tickets, or finish the story.
-  pull_request:
-    types: [closed]
-    branches: ['story/**']
-  # A session of a ticket or a round of CodeRabbit fixes failed: it counts towards the stop.
-  workflow_run:
-    workflows: [Factory ticket, Factory CodeRabbit]
-    types: [completed]
-  # CodeRabbit reviewed a final pull request.
-  pull_request_review:
-    types: [submitted]
-  # Its check ended without a review: it carried the previous one forward, or it is rate limited.
-  check_run:
-    types: [completed]
-  # A change of status in Linear, through the relay linear-to-factory, or by hand.
-  # Safety net, every hour: a missed event, and a project without the relay.
+  # Safety net, every hour: a missed event, a project without the relay, a human ticket done.
   schedule:
     - cron: '7 * * * *'
 
 permissions: {}
 
-# Two runs at once would start the same ticket twice. Events close together make one more run, not one each.
+# Two runs at once could start the same pipeline twice.
 concurrency:
   group: factory
   cancel-in-progress: false
 
 jobs:
   start:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success') &&
-      (github.event_name != 'pull_request_review' || (github.event.review.user.login == 'coderabbitai[bot]' &&
-        github.event.pull_request.base.ref == github.event.repository.default_branch &&
-        github.event.pull_request.head.repo.full_name == github.repository)) &&
-      (github.event_name != 'check_run' || (github.event.check_run.app.slug == 'coderabbitai' &&
-        github.event.check_run.pull_requests[0].base.ref == github.event.repository.default_branch))
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@692fd91242bd7cc4c510cdb86164da41fecbd976 # v0.7.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@b3ec0a5f4d9fe2ce8140e5658ef95bc7ee102858 # v0.8.0
     permissions:
       contents: read
       pull-requests: read
-      checks: read
       actions: read
     with:
       client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
