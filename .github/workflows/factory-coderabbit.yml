@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   coderabbit:
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-coderabbit.yml@32d263231b6c2f00cfeb80a0f1339d30d72ce110 # v0.6.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-coderabbit.yml@bece38f28419b4792c98d18da9659cec1a8c5ef6 # v0.6.2
     permissions:
       contents: read
       pull-requests: read
