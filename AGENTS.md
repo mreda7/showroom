@@ -2,8 +2,8 @@
 
 Web application for car dealers, with a French user interface. Stack: React, Vite, TypeScript,
 Tailwind CSS and Shadcn UI; Supabase (auth, PostgreSQL, storage); Vercel and Sentry. Preview and
-production are separate: [docs/environments.md](docs/environments.md). The only Edge Function is
-the relay of the software factory, `supabase/functions/linear-to-factory/`.
+production are separate: [docs/environments.md](docs/environments.md). Edge Functions live in
+`supabase/functions/`; `linear-to-factory` is the relay of the software factory.
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
 (skills `spec`, `discovery`, `plan-prd`; the software factory runs the tickets in GitHub Actions).
@@ -22,7 +22,7 @@ Machine settings: `agentic.config.json`.
 | `src/lib/supabase.ts` | Browser Supabase client.                                                               |
 | `src/lib/account.ts`  | Calls to the auth server (Google: `google.ts`). Never reveals if an account exists.    |
 | `src/lib/monitoring/` | Error reports and traces. `envelope.ts` lists every field that may leave the browser.  |
-| `supabase/`           | Local stack config, `migrations/`, email `templates/`, `functions/` (the relay).       |
+| `supabase/`           | Local stack config, `migrations/`, email `templates/`, Edge `functions/`.              |
 | `tests/integration/`  | Row level security (RLS) harness in `support/`, and the guard on every table.          |
 | `e2e/`                | Playwright tests, on the production build. `acceptance/` is locked.                    |
 | `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.     |
@@ -57,8 +57,9 @@ per Playwright version. They build the application for the local stack and serve
   test.
 - (blocking) No product document, price or business target in this public repository.
 - A change under `supabase/` must run `pnpm test:integration`.
-- Only `database.yml` migrates a hosted database. Vercel and the database deploy independently: a
-  migration must work with the version of the application that is already deployed.
+- Only `database.yml` migrates a hosted database and deploys the Edge Functions. Vercel and the
+  database deploy independently: a migration must work with the version of the application that is
+  already deployed.
 - A new external host goes in the CSP of `vercel.json`, or the browser blocks it.
 - TypeScript is `strict`; no `any`.
 - Code and comments are in English. User-facing text is in French.

@@ -178,7 +178,12 @@ application, and a cancellation returns to the form with "Connexion avec Google 
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
-`supabase/migrations/`. It does nothing for a fork. A failure makes it red.
+`supabase/migrations/` or `supabase/functions/`. It does nothing for a fork. A failure makes it red.
+
+After the migrations, it deploys every Edge Function of `supabase/functions/`, with the settings of
+`supabase/config.jsonc` (`verify_jwt`). The relay `linear-to-factory` goes to production only: its
+webhook and its secrets are there. A function's own secrets are set by hand, with
+`pnpm exec supabase secrets set`, before the run that deploys it.
 
 - **Never change a migration that is on `main`.** Add a new one, with the current date and time.
 - **To try a pull request on preview**, read its changes, then approve its run (**Review deployments**).
