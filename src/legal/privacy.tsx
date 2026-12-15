@@ -2,7 +2,7 @@ import { PROCESSORS } from '@/legal/processors'
 import type { Publisher } from '@/legal/publisher'
 import { EmailLink, ExternalLink, Section } from '@/legal/section'
 
-export const PRIVACY_DATE = '14 décembre 2026'
+export const PRIVACY_DATE = '15 décembre 2026'
 
 /**
  * Describes what the application does today: change it in the same pull request as a new use of
@@ -28,6 +28,9 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           </li>
           <li>Garage : nom du garage.</li>
           <li>
+            Crédits : historique des crédits reçus et utilisés, dont le crédit d’essai gratuit.
+          </li>
+          <li>
             Connexion avec Google, si vous la choisissez : adresse email, nom, photo de profil et
             identifiant Google, transmis par Google.
           </li>
@@ -52,8 +55,8 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
             contrat, c’est-à-dire des conditions d’utilisation.
           </li>
           <li>
-            Protéger le service contre les abus, dont les adresses email jetables : intérêt légitime
-            à assurer la sécurité.
+            Protéger le service contre les abus, dont les adresses email jetables et un second essai
+            gratuit avec la même adresse : intérêt légitime à assurer la sécurité.
           </li>
           <li>
             Corriger les erreurs et mesurer les temps de chargement : intérêt légitime à fournir un
@@ -102,6 +105,14 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>
             Compte et garage : tant que le compte existe, puis suppression dans le mois qui suit
             votre demande.
+          </li>
+          <li>
+            Historique des crédits : tant que le compte existe ; après sa suppression, conservé sans
+            lien avec le compte jusqu’à 10 ans après chaque opération, comme pièce comptable.
+          </li>
+          <li>
+            Empreinte de l’adresse email qui a reçu l’essai gratuit, sans l’adresse elle-même : 3
+            ans, même après la suppression du compte, pour empêcher un second essai gratuit.
           </li>
           <li>
             Sauvegardes de la base de données : 30 jours au plus. Une donnée supprimée disparaît
