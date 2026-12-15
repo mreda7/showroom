@@ -3,10 +3,17 @@
 # secrets: factory-story.yml. Each run reads everything again, so it may run any time.
 # The relay and factory.py start it by its file name, factory.yml: the name below is only for humans.
 name: Software factory · launcher
+# Why it runs: the change in Linear that the relay saw (ABC-12 Done), the hourly check, or by hand.
+run-name: >-
+  Software factory · launcher · ${{ inputs.why || (github.event_name == 'schedule' && 'hourly check') || 'by hand' }}
 
 on:
-  # By hand: Actions > Software factory · launcher > Run workflow. The Linear relay starts it too.
+  # By hand: Actions > Software factory · launcher > Run workflow. The Linear relay starts it too, with `why`.
   workflow_dispatch:
+    inputs:
+      why:
+        description: Why it runs, for its name only; the Linear relay sets it (ABC-12 Done)
+        required: false
   # Safety net, every hour: a missed event, a project without the relay, a human ticket done.
   schedule:
     - cron: '7 * * * *'
@@ -20,7 +27,7 @@ concurrency:
 
 jobs:
   start:
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@650eba4b676b4803a557e2d7562230df46d3d5d6 # v0.8.3
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@a9f5cc1ca0163102f867f369f2264c038787258f # v0.9.0
     permissions:
       contents: read
       pull-requests: read
