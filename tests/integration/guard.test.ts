@@ -2,7 +2,7 @@ import type { Client } from 'pg'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
 import { openDatabase, rollBackAfter } from './support/database'
-import { findUnsafeObjects } from './support/guard'
+import { ALLOWED_DEFINER_FUNCTIONS, findUnsafeObjects } from './support/guard'
 
 let db: Client
 
@@ -62,10 +62,7 @@ test('reports a SECURITY DEFINER function that a client role can execute', async
     const grant = `grant execute on function public.probe(int) to ${role};`
     expect(await problemsWith(create + grant)).toEqual(problem)
     expect(
-      await problemsWith(create + grant, [
-        'public.probe(integer)',
-        'supabase_functions.http_request()',
-      ]),
+      await problemsWith(create + grant, ['public.probe(integer)', ...ALLOWED_DEFINER_FUNCTIONS]),
     ).toEqual([])
   }
   expect(await problemsWith(create)).toEqual([])
