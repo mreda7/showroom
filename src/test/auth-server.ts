@@ -42,20 +42,56 @@ export const profileRequests: ProfileRequest[] = []
 function respond(answer: Answer): Promise<Response> {
   if (answer === 'pending') return new Promise<Response>(() => undefined)
   if (answer === 'offline') return Promise.reject(new TypeError('Failed to fetch'))
-  return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }))
+  // As the real servers: the Functions client only reads JSON with this type.
+  return Promise.resolve(
+    new Response(JSON.stringify(answer.body), {
+      status: answer.status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
 }
 
 const settings = (google: boolean): Answer => ({ status: 200, body: { external: { google } } })
-const profile = (name: string | null): Answer => ({ status: 200, body: [{ garage_name: name }] })
+
+interface Profile {
+  garageName: string | null
+  phone?: string | null
+  logoPath?: string | null
+}
+
+/** The answer of the server to a read of this profile. */
+export const profile = ({ garageName, phone = null, logoPath = null }: Profile): Answer => ({
+  status: 200,
+  body: [{ garage_name: garageName, phone, logo_path: logoPath }],
+})
+
+/** The path that the function `garage-logo` gives to the logo of the fictitious user. */
+export const LOGO_PATH = 'fictitious-user/logo'
+
+interface FileRequest {
+  /** The type that the browser declared. */
+  type: string | null
+  size: number
+}
+
+/** What the browser sent to the function `garage-logo`, in order. */
+export const logoRequests: FileRequest[] = []
+/** The paths whose signed URL the browser asked for, in order. */
+export const signRequests: { path: string; expiresIn: unknown }[] = []
 
 /** Stands for the auth server: the real client runs, only the network is replaced. */
 export function startAuthServer() {
   requests.length = 0
   signOuts.length = 0
   profileRequests.length = 0
+  logoRequests.length = 0
+  signRequests.length = 0
   let answer: Answer = { status: 200, body: {} }
   let settingsAnswer = settings(false)
-  let profileAnswer = profile('Garage Test')
+  let profileAnswer = profile({ garageName: 'Garage Test' })
+  let logoAnswer: Answer = { status: 200, body: { path: LOGO_PATH } }
+  let signAnswer: Answer | undefined
+  const nextReads: Answer[] = []
   let heldSave: Promise<void> | undefined
   let heldRequest: Promise<Answer> | undefined
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
@@ -77,7 +113,30 @@ export function startAuthServer() {
         await heldSave
         return respond({ status: 200, body: [{ id: 'fictitious-profile' }] })
       }
-      return respond(answer === 'offline' ? answer : profileAnswer)
+      if (answer === 'offline') return respond(answer)
+      return respond((method === 'GET' && nextReads.shift()) || profileAnswer)
+    }
+    if (path === '/functions/v1/garage-logo') {
+      const body = init?.body
+      logoRequests.push({
+        type: new Headers(init?.headers).get('Content-Type'),
+        size: body instanceof Blob ? body.size : -1,
+      })
+      return respond(logoAnswer)
+    }
+    const signed = /^\/storage\/v1\/object\/sign\/garage-logos\/(.+)$/.exec(path)
+    if (signed?.[1]) {
+      const { expiresIn } = JSON.parse(String(init?.body)) as { expiresIn: unknown }
+      signRequests.push({ path: decodeURIComponent(signed[1]), expiresIn })
+      // A new token each time, as the server gives.
+      return respond(
+        signAnswer ?? {
+          status: 200,
+          body: {
+            signedURL: `/object/sign/garage-logos/${signed[1]}?token=token-${signRequests.length}`,
+          },
+        },
+      )
     }
     if (path === '/logout') {
       if (answer === 'offline') throw new TypeError('Failed to fetch')
@@ -106,7 +165,23 @@ export function startAuthServer() {
     },
     /** The name in the profile, null when it is still to be asked, or another answer. */
     setGarage: (next: string | null | { answer: Answer }) => {
-      profileAnswer = typeof next === 'object' && next ? next.answer : profile(next)
+      profileAnswer = typeof next === 'object' && next ? next.answer : profile({ garageName: next })
+    },
+    /** The whole profile: name, phone and path of the logo. */
+    setProfile: (next: Profile) => {
+      profileAnswer = profile(next)
+    },
+    /** The next reads of the profile get these answers, in order, then the profile again. */
+    answerReads: (...next: Answer[]) => {
+      nextReads.push(...next)
+    },
+    /** The answer of the function `garage-logo`. By default, it accepts the logo. */
+    answerLogo: (next: Answer) => {
+      logoAnswer = next
+    },
+    /** The answer of Storage to a signed URL. By default, it gives one. */
+    answerSign: (next: Answer) => {
+      signAnswer = next
     },
     /** The save of the name waits, until the function that it returns is called. */
     holdNextSave: () => {

@@ -46,6 +46,11 @@ async function submit(name: string) {
 }
 
 const saves = () => profileRequests.filter(({ method }) => method === 'PATCH')
+/** The checks of the name: the profile on the page of the vehicles reads more columns. */
+const nameChecks = () =>
+  profileRequests.filter(
+    ({ method, query }) => method === 'GET' && query.get('select') === 'garage_name',
+  )
 
 test.each(['/', '/connexion', '/vehicules', '/vehicules/nouveau', ADDRESS])(
   'without a garage name, %s leads to the question, without the tabs',
@@ -157,7 +162,7 @@ test.each([
   expect(await findTitle('Mes véhicules')).toBeVisible()
   await act(() => router.navigate('/vehicules/nouveau'))
   expect(await findTitle('Nouveau véhicule')).toBeVisible()
-  expect(profileRequests).toHaveLength(1)
+  expect(nameChecks()).toHaveLength(1)
   cleanup()
 
   server.setGarage(null)
