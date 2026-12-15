@@ -111,8 +111,11 @@ Both require a reviewer, and `production` accepts only the branch `main`.
 access of an account would open production too. In Supabase, **Account → Access Tokens**:
 
 1. Create one token for each project. Limit it to that project, with **Project settings**,
-   **Connection pooling**, **API keys** and **API key secrets** in read only
+   **Connection pooling**, **API keys** and **API key secrets** in read only, and **Edge Functions**
+   in read and write
    ([source](https://supabase.com/docs/guides/platform/personal-access-tokens), checked 2026-12-13).
+   Without **Edge Functions**, the migrations pass, then the deployment of the functions stops on
+   "403 Missing required permission(s): edge_functions_write".
    Without **Connection pooling**, `supabase link` succeeds, then the migrations stop on "IPv6 is not
    supported": GitHub only reaches the database through the pooler. The access of a token cannot be
    changed later: create a new one. The migrations themselves use the database password.
