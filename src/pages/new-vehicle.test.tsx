@@ -92,11 +92,12 @@ function choose(...files: File[]) {
 
 /** Opens step 1, and waits for the limit that the credits give. */
 async function openStepOne(limit: 4 | 6 = 4, count = 0) {
+  const reads = creditRequests.length
   const router = open('/vehicules/nouveau')
   await findTitle('Nouveau véhicule')
   expect(await screen.findByText(`${count}/${limit} photos`)).toBeVisible()
   await waitFor(() => {
-    expect(creditRequests).toHaveLength(1)
+    expect(creditRequests).toHaveLength(reads + 1)
   })
   return router
 }
