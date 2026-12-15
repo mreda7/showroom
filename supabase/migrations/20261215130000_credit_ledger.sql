@@ -23,6 +23,10 @@ create table public.credit_ledger (
 
 create index credit_ledger_user_id on public.credit_ledger (user_id);
 
+-- One trial per account. Its reference is random: a deleted account leaves no trace of its id.
+create unique index credit_ledger_one_trial on public.credit_ledger (user_id)
+  where source = 'trial' and reason = 'grant';
+
 alter table public.credit_ledger enable row level security;
 
 revoke all on public.credit_ledger from anon, authenticated, service_role;
@@ -129,7 +133,10 @@ declare
   claimed text;
 begin
   if new.email_confirmed_at is null or new.email is null
-    or exists (select from public.credit_ledger where reference = 'trial:' || new.id)
+    or exists (
+      select from public.credit_ledger
+      where user_id = new.id and source = 'trial' and reason = 'grant'
+    )
   then
     return null;
   end if;
@@ -143,8 +150,8 @@ begin
 
   if claimed is not null then
     insert into public.credit_ledger (user_id, amount, source, reason, reference)
-    values (new.id, 1, 'trial', 'grant', 'trial:' || new.id)
-    on conflict (reference) do nothing;
+    values (new.id, 1, 'trial', 'grant', 'trial:' || gen_random_uuid())
+    on conflict do nothing;
   end if;
   return null;
 exception when others then
@@ -180,6 +187,6 @@ claimed as (
   returning email_hash
 )
 insert into public.credit_ledger (user_id, amount, source, reason, reference)
-select verified.id, 1, 'trial', 'grant', 'trial:' || verified.id
+select verified.id, 1, 'trial', 'grant', 'trial:' || gen_random_uuid()
 from verified join claimed using (email_hash)
-on conflict (reference) do nothing;
+on conflict do nothing;
