@@ -1,8 +1,9 @@
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
-import { compress, fitSize, MAX_PHOTO_BYTES } from '@/lib/photos/process'
+import { compress, fitSize, MAX_PHOTO_BYTES, processPhoto } from '@/lib/photos/process'
 
-// The canvas parts run in Chromium: `e2e/photo-processing.spec.ts`. jsdom has no canvas.
+// The canvas parts run in Chromium: `e2e/photo-processing.spec.ts`. jsdom has no canvas, so the
+// test of the white background stubs it.
 
 test.each([
   ['a landscape photo', 4032, 3024, 1024, 768],
@@ -59,4 +60,38 @@ test('still above 2 MB at 0.5, the photo is too large', async () => {
 
 test('a canvas that gives no file makes the photo unreadable', async () => {
   expect(await compress(() => Promise.resolve(null))).toBe('unreadable')
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+test('transparent pixels become white: the canvas is filled with white before the photo', async () => {
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi.fn(() => Promise.resolve({ width: 200, height: 100, close: vi.fn() })),
+  )
+  const calls: string[] = []
+  const context = {
+    fillStyle: '',
+    fillRect: vi.fn((x: number, y: number, width: number, height: number) => {
+      calls.push(`fillRect ${context.fillStyle} ${x} ${y} ${width} ${height}`)
+    }),
+    drawImage: vi.fn(() => {
+      calls.push('drawImage')
+    }),
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    context as unknown as CanvasRenderingContext2D,
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+    callback(blobOf(10))
+  })
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
+
+  const result = await processPhoto(new File([png], 'logo.png', { type: 'image/png' }))
+
+  expect(result.ok).toBe(true)
+  expect(calls).toEqual(['fillRect white 0 0 200 100', 'drawImage'])
 })
