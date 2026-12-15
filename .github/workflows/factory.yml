@@ -42,7 +42,7 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository)) &&
       (github.event_name != 'check_run' || (github.event.check_run.app.slug == 'coderabbitai' &&
         github.event.check_run.pull_requests[0].base.ref == github.event.repository.default_branch))
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@3dcba9b29c11b2c0bd51ba0bbe5cfb6811308b56 # v0.6.3
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@f49d367fbae661f22d8b4991e6b7ead19827eefe # v0.7.0
     permissions:
       contents: read
       pull-requests: read
