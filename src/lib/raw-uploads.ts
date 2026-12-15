@@ -47,3 +47,19 @@ export async function deleteRawPhoto(client: SupabaseClient, path: string): Prom
     // Nothing to tell the user: the photo is already gone from the screen.
   }
 }
+
+/** Long enough to load the thumbnail, short enough to be useless once copied. */
+const SIGNED_URL_SECONDS = 60
+
+/** A short-lived address of a stored photo, or nothing when the photo is gone or unreachable. */
+export async function signRawPhoto(
+  client: SupabaseClient,
+  path: string,
+): Promise<string | undefined> {
+  try {
+    const { data } = await client.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS)
+    return data?.signedUrl ?? undefined
+  } catch {
+    return undefined
+  }
+}
