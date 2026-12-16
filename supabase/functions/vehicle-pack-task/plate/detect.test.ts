@@ -14,7 +14,7 @@ function answer(output: unknown, status = 200) {
     output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(output) }] }],
     usage: { input_tokens: 120, output_tokens: 15 },
   }
-  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+  const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
     status === 200 ? Response.json(body) : new Response('echo of the photo', { status }),
   )
   vi.stubGlobal('fetch', fetchMock)
