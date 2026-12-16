@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { CopyListing } from '@/components/copy-listing'
+import { DeleteVehicleButton } from '@/components/delete-vehicle-button'
 import { Page } from '@/components/page'
 import { StepProgress } from '@/components/step-progress'
 import { TextLink } from '@/components/text-link'
@@ -171,6 +172,11 @@ function VehicleResult({ id }: { id: string }) {
       {view === 'processing' && <Processing />}
       {vehicle?.status === 'completed' && <CompletedPack vehicle={vehicle} />}
       {vehicle?.status === 'failed' && <FailedPack id={vehicle.id} />}
+      {vehicle && vehicle.status !== 'processing' && (
+        <div className="pt-6">
+          <DeleteVehicleButton vehicleId={vehicle.id} />
+        </div>
+      )}
     </Page>
   )
 }

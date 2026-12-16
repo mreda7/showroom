@@ -196,6 +196,9 @@ export const outputBatchSigns: { paths: string[]; expiresIn: unknown }[] = []
 /** The paths of `showroom-outputs` that the browser fetched through a signed URL, in order. */
 export const outputFetches: string[] = []
 
+/** The body of each call of the function `delete-vehicle`, in order. */
+export const deleteVehicleRequests: unknown[] = []
+
 /** The paths of every Edge Function or `rpc` call of the browser, in order. */
 export const serverCalls: string[] = []
 
@@ -220,6 +223,8 @@ export function startAuthServer() {
   outputFetches.length = 0
   outputBatchSigns.length = 0
   serverCalls.length = 0
+  deleteVehicleRequests.length = 0
+  let deleteVehicleAnswer: Answer = { status: 200, body: { deleted: VEHICLE_ID } }
   let outputBatchAnswer: Answer | undefined
   const outputSignAnswers: Answer[] = []
   const failedOutputFetches = new Map<string, Answer>()
@@ -325,6 +330,10 @@ export function startAuthServer() {
         body: JSON.parse(String(init?.body)) as Record<string, unknown>,
       })
       return respond(packAnswers.shift() ?? packAnswer)
+    }
+    if (path === '/functions/v1/delete-vehicle') {
+      deleteVehicleRequests.push(JSON.parse(String(init?.body)) as unknown)
+      return respond(deleteVehicleAnswer)
     }
     if (path === '/rest/v1/vehicles') {
       vehicleReads.push(url.searchParams)
@@ -492,6 +501,10 @@ export function startAuthServer() {
     /** The next calls of `generate-vehicle-pack` get these answers, in order, then the usual one. */
     answerNextPacks: (...next: Answer[]) => {
       packAnswers.push(...next)
+    },
+    /** The answer of `delete-vehicle`. By default, it deletes `VEHICLE_ID`. */
+    answerDeleteVehicle: (next: Answer) => {
+      deleteVehicleAnswer = next
     },
     /** The answer to every read of the vehicles. By default, `VEHICLE_ID` is processing. */
     answerVehicle: (next: Answer) => {
