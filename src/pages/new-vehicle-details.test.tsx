@@ -9,6 +9,7 @@ import {
   openSession,
   packRequests,
   prefillRequests,
+  VEHICLE_ID,
   startAuthServer,
   suggestion,
 } from '@/test/auth-server'
@@ -501,4 +502,115 @@ test('with an unreadable balance, the photo is analysed', async () => {
     expect(field('Marque & Modèle')).toHaveValue('Peugeot 308')
   })
   expect(prefillRequests).toHaveLength(1)
+})
+
+// The start of the generation.
+
+const START_ERRORS = [
+  [402, 'no_credit', 'Vous n’avez plus de crédit.'],
+  [422, 'photo_limit', 'L’essai gratuit est limité à 4 photos.'],
+  [403, 'unverified', 'Confirmez votre adresse email pour générer un pack.'],
+  [
+    503,
+    'generation_unavailable',
+    'La génération est momentanément indisponible. Réessayez plus tard.',
+  ],
+  [429, 'rate_limited', 'Trop d’échecs aujourd’hui. Réessayez demain.'],
+  [409, 'photos_mismatch', 'Vos photos ont changé. Revenez à l’étape 1.'],
+  [403, 'foreign_path', 'Vos photos ont changé. Revenez à l’étape 1.'],
+] as const
+const NETWORK = 'Connexion impossible. Vérifiez votre réseau puis réessayez.'
+
+test('"Générer" sends the draft, clears it and replaces step 2 with the result', async () => {
+  storeDraft({ photos: [PHOTO, SECOND_PHOTO], decor: 'bright_studio', maskPlate: false })
+  const router = await openDetails()
+  fillAll()
+
+  fireEvent.click(generate())
+
+  await findTitle('Résultat')
+  expect(packRequests).toEqual([
+    {
+      owner: USER_ID,
+      body: {
+        idempotencyKey: DRAFT_ID,
+        draftId: DRAFT_ID,
+        photos: [PHOTO.path, SECOND_PHOTO.path],
+        specs: {
+          year: 2019,
+          mileage: 68_000,
+          fuel_gearbox: 'Manuelle · Diesel',
+          price: 17_990,
+          notes: 'Première main, carnet d’entretien à jour',
+        },
+        makeModel: 'Peugeot 308',
+        decor: 'bright_studio',
+        maskPlate: false,
+      },
+    },
+  ])
+  expect(router.state.location.pathname).toBe(`/vehicules/${VEHICLE_ID}`)
+  expect(router.state.historyAction).toBe('REPLACE')
+  expect(stored()).toBeNull()
+})
+
+test('"Générer" is disabled while the start is pending', async () => {
+  storeDraft()
+  server.answerPack('pending')
+  await openDetails()
+
+  fireEvent.click(generate())
+
+  await waitFor(() => {
+    expect(generate()).toBeDisabled()
+  })
+  fireEvent.click(generate())
+  expect(packRequests).toHaveLength(1)
+})
+
+test.each(START_ERRORS)(
+  'a refusal %i %s is explained, and the draft is kept',
+  async (status, code, message) => {
+    storeDraft()
+    server.answerPack({ status, body: { error: code } })
+    const router = await openDetails()
+    type('Année', '2019')
+
+    fireEvent.click(generate())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(router.state.location.search).toBe('?etape=details')
+    expect(stored()?.details.year).toBe('2019')
+    expect(generate()).toBeEnabled()
+    expect(reportError).not.toHaveBeenCalled()
+  },
+)
+
+test('a network failure is explained, and a retry reuses the same key', async () => {
+  storeDraft()
+  server.answerNextPacks('offline')
+  await openDetails()
+
+  fireEvent.click(generate())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK)
+  expect(stored()?.draftId).toBe(DRAFT_ID)
+
+  fireEvent.click(generate())
+
+  await findTitle('Résultat')
+  expect(packRequests.map(({ body }) => body.idempotencyKey)).toEqual([DRAFT_ID, DRAFT_ID])
+  expect(stored()).toBeNull()
+})
+
+test('an unexpected answer is reported with its status only, and the draft is kept', async () => {
+  storeDraft()
+  server.answerPack({ status: 500, body: { error: 'unexpected' } })
+  await openDetails()
+
+  fireEvent.click(generate())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue. Réessayez.')
+  expect(reportError).toHaveBeenCalledWith(new Error('Unexpected answer: pack 500 unexpected'))
+  expect(stored()?.draftId).toBe(DRAFT_ID)
 })
