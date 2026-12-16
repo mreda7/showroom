@@ -1,5 +1,5 @@
 // A small Stripe client over `fetch`: form-encoded requests, a pinned API version, and idempotency keys
-// on creations. Only the calls of Checkout and of the webhook are here.
+// on creations. Only the calls of Checkout, the webhook, the portal and the account deletion are here.
 //
 // Parameter names checked on 2026-12-16 against the API reference:
 // - version and form encoding: https://docs.stripe.com/api/checkout/sessions/create (`Stripe-Version`);
@@ -9,6 +9,7 @@
 //   `tax_id_collection[enabled]`, `customer_update[name|address]`, `success_url`, `cancel_url`,
 //   `subscription_data[metadata]`, `allow_promotion_codes`; `invoice_creation` is for `mode=payment` only);
 //   https://docs.stripe.com/api/checkout/sessions/retrieve (`status`, `url`, `expires_at`);
+//   https://docs.stripe.com/api/checkout/sessions/expire (`POST …/expire`: only an open session);
 // - customer: https://docs.stripe.com/api/customers/create (`metadata`);
 // - prices: https://docs.stripe.com/api/prices/list (`lookup_keys[]`, `active`; `type`, `currency`,
 //   `tax_behavior`, `recurring[interval]`);
@@ -68,8 +69,8 @@ export interface ListedSubscription {
 /** The calls that the payments make: Stripe, or the simulation of the local stack. */
 export interface StripeApi {
   listPrices(lookupKeys: string[]): Promise<StripePrice[]>
-  /** The last 10 subscriptions of the customer, whatever their status. */
-  listSubscriptions(customer: string): Promise<ListedSubscription[]>
+  /** The last `limit` subscriptions of the customer (10 by default), whatever their status. */
+  listSubscriptions(customer: string, limit?: number): Promise<ListedSubscription[]>
   createCustomer(userId: string): Promise<string>
   createSession(input: SessionInput): Promise<StripeSession>
   retrieveSession(id: string): Promise<StripeSession>
@@ -119,11 +120,19 @@ export function sessionParams(input: SessionInput): Params {
 export interface StripeClient extends StripeApi {
   /** The subscription as Stripe holds it now: its fields are checked by the caller. */
   retrieveSubscription(id: string): Promise<unknown>
-  /** Cancels the subscription at once, and returns it: its fields are checked by the caller. */
-  cancelSubscription(id: string): Promise<unknown>
+  /**
+   * Cancels the subscription at once, and returns it: its fields are checked by the caller. The reason
+   * prefixes the idempotency key.
+   */
+  cancelSubscription(id: string, reason?: CancelReason): Promise<unknown>
+  /** Expires an open Checkout session. Stripe refuses a session that is not open. */
+  expireSession(id: string): Promise<void>
   /** A customer portal session, with the portal configuration of the dashboard: its URL. */
   createPortalSession(input: PortalInput): Promise<string>
 }
+
+/** Why a subscription is cancelled: a second one of the user, or the deletion of the account. */
+export type CancelReason = 'duplicate' | 'delete-account'
 
 export interface PortalInput {
   customer: string
@@ -167,8 +176,8 @@ export function createStripe(key: string): StripeClient {
       const { data } = await call<{ data: StripePrice[] }>('GET', '/prices', params)
       return data
     },
-    async listSubscriptions(customer) {
-      const params = new URLSearchParams({ customer, status: 'all', limit: '10' })
+    async listSubscriptions(customer, limit = 10) {
+      const params = new URLSearchParams({ customer, status: 'all', limit: String(limit) })
       const { data } = await call<{ data: unknown }>('GET', '/subscriptions', params)
       if (!Array.isArray(data)) throw new Error('invalid_subscriptions')
       return data.map((item: unknown) => {
@@ -201,9 +210,13 @@ export function createStripe(key: string): StripeClient {
       const path = `/subscriptions/${encodeURIComponent(id)}`
       return await call<unknown>('GET', path, new URLSearchParams())
     },
-    async cancelSubscription(id) {
+    async cancelSubscription(id, reason = 'duplicate') {
       const path = `/subscriptions/${encodeURIComponent(id)}`
-      return await call<unknown>('DELETE', path, new URLSearchParams(), `duplicate:${id}`)
+      return await call<unknown>('DELETE', path, new URLSearchParams(), `${reason}:${id}`)
+    },
+    async expireSession(id) {
+      const path = `/checkout/sessions/${encodeURIComponent(id)}/expire`
+      await call<unknown>('POST', path, new URLSearchParams())
     },
     async createPortalSession({ customer, returnUrl, configuration }) {
       const params = new URLSearchParams({ customer, return_url: returnUrl, configuration })
