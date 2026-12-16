@@ -43,7 +43,7 @@ async function expectNoHorizontalScroll(page: Page) {
 
 test.describe('the Discovery Pack', () => {
   // Locked: the last ticket of the story (M4-US1-T7) turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a dealer without credit buys the Discovery Pack and generates the vehicle of the draft', async ({
+  test('a dealer without credit buys the Discovery Pack and generates the vehicle of the draft', async ({
     deliverCheckoutCompleted,
     packDealer,
     page,
@@ -118,7 +118,7 @@ test.describe('the Discovery Pack', () => {
   })
 
   // Locked: the last ticket of the story (M4-US1-T7) turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a webhook with a wrong signature grants nothing', async ({
+  test('a webhook with a wrong signature grants nothing', async ({
     deliverCheckoutCompleted,
     packDealer,
     page,
