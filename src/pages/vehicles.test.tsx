@@ -93,6 +93,12 @@ test('the page shows the balance, the vehicles, the profile, the subscription, t
   expect(screen.queryByText('Bientôt disponible.')).not.toBeInTheDocument()
 })
 
+test('opened directly, the page says nothing about a deleted vehicle', async () => {
+  await openProfile()
+
+  expect(screen.queryByText('Véhicule supprimé.')).not.toBeInTheDocument()
+})
+
 test('while the profile is read, no field shows', async () => {
   server.answerReads(profile({ garageName: 'Garage Test' }), 'pending')
   open('/vehicules')
