@@ -5,7 +5,7 @@
 | Application | `pnpm dev`           | Vercel, one address for each story branch (`story/**`)                     | Vercel, from `main`                                            |
 | Database    | Local Supabase stack | The preview Supabase project, shared by all                                | The production Supabase project                                |
 | Migrations  | `pnpm db:reset`      | `database.yml`, on a pull request to `main`, once a human approves the run | `database.yml`, after the merge, once a human approves the run |
-| Emails      | Local mailbox        | Supabase's default service                                                 | Supabase's default service                                     |
+| Emails      | Local mailbox        | Custom SMTP                                                                | Custom SMTP                                                    |
 | Data        | Fictitious           | Fictitious only                                                            | Real                                                           |
 
 This repository is public. This file holds names and steps, never a key, a password or a token.
@@ -21,11 +21,11 @@ Create two projects in an EU region, one for preview and one for production. The
 
 |               | Preview project                                          | Production project                      |
 | ------------- | -------------------------------------------------------- | --------------------------------------- |
-| Site URL      | The Vercel address of a branch that stays                | The exact production address            |
+| Site URL      | The Vercel address of a branch that stays                | `https://<production domain>`           |
 | Redirect URLs | `https://<vercel project>-*-<vercel team>.vercel.app/**` | Exact HTTPS addresses, without wildcard |
 
 The emails lead to `/confirmation` and `/nouveau-mot-de-passe`, and Google to the form where the user
-started. In production, the exact list is `https://<production address>` followed by `/confirmation`,
+started. In production, the exact list is `https://<production domain>` followed by `/confirmation`,
 `/nouveau-mot-de-passe`, `/connexion`, `/inscription`, `/connexion?**` and `/inscription?**`.
 
 The last two bring the user back from Google with the campaign of the address (`utm_source`,
@@ -36,8 +36,8 @@ campaign with `auth.updateUser({ data: { utm } })`, which merges it with the exi
 ([updateUser](https://supabase.com/docs/reference/javascript/auth-updateuser); checked on the local
 stack on 2026-12-16 by `tests/integration/garage-profiles.test.ts`).
 
-Production never lists `localhost`, nor a `vercel.app` address other than its own. An address that is
-not listed is replaced by the site URL.
+Production lists only exact addresses of its domain, never `localhost` nor any `vercel.app` address. An
+address that is not listed is replaced by the site URL.
 
 3. In **Authentication**, apply the settings of `supabase/config.jsonc`. The names below are the ones
    of the dashboard, which may change:
@@ -61,11 +61,11 @@ not listed is replaced by the site URL.
    | **Confirm signup** | `confirmation` | `supabase/templates/confirmation.html` | `/confirmation`         |
    | **Reset password** | `recovery`     | `supabase/templates/recovery.html`     | `/nouveau-mot-de-passe` |
 
-5. Check it: sign up twice with the address of a member of the team that already has a confirmed
-   account. Both times, the application shows "Vérifiez vos emails", and the answer of `/auth/v1/signup`
+5. Check it: sign up twice with the test mailbox of the team, which already has a confirmed account. Both times, the application shows "Vérifiez vos emails", and the answer of `/auth/v1/signup`
    in **Network** is a 200.
 
-The default email service sends 2 messages an hour, and only to members of the Supabase team.
+Until the section [Custom SMTP](#custom-smtp) is done, the default email service sends 2 messages an hour,
+and only to members of the Supabase team.
 
 ### 2. Host names in this repository
 
@@ -288,7 +288,7 @@ answer `503 payments_unavailable` until the project has these Edge Function secr
 | ----------------------------- | ----------------------------------------------------- | ------------------------------------- |
 | `STRIPE_SECRET_KEY`           | A test key (`sk_test_` or `rk_test_`)                 | A live key (`sk_live_` or `rk_live_`) |
 | `STRIPE_MODE`                 | `test`                                                | `live`                                |
-| `APP_ORIGINS`                 | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production address>`        |
+| `APP_ORIGINS`                 | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production domain>`         |
 | `STRIPE_PORTAL_CONFIGURATION` | The portal configuration of test mode (`bpc_…`)       | The one of live mode (`bpc_…`)        |
 
 A key whose mode is not `STRIPE_MODE` also gives 503. `APP_ORIGINS` lists the exact origins of the
@@ -367,6 +367,107 @@ unset DEMO_IP_SECRET DEMO_DAILY_CAP
 
 Never set `DEMO_TRUST_TEST_IP` on a hosted project: it lets the client choose its IP.
 
+## Domain name
+
+`<production domain>` is the address users see, for example the apex of the domain. Protect the
+accounts of the registrar and of the DNS host with two-factor authentication.
+
+1. In Vercel, **Settings → Domains**, add `<production domain>` and its other form (the `www` or the
+   apex), and set the other form to redirect permanently (308) to `https://<production domain>`. Set
+   the `<vercel project>.vercel.app` production alias to redirect permanently there too.
+2. At the DNS host, add the records that Vercel shows: an `A` record on the apex (`@`) and a `CNAME`
+   record on `www`. Add a `CAA` record on the apex for `letsencrypt.org`, the certificate authority
+   that Vercel uses, and turn on DNSSEC if the DNS host offers it.
+3. Wait until Vercel shows the domain as valid, with its certificate: `https://<production domain>`
+   opens the application, and `http://` redirects to HTTPS.
+
+Then, for production only:
+
+| Where                                             | Setting                                                                                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Supabase, **Authentication → URL Configuration**  | The site URL and the redirect URLs of [section 1](#1-supabase), on `<production domain>` |
+| Supabase, Edge Function secrets                   | `APP_ORIGINS` exactly `https://<production domain>` ([section 11](#11-payments))         |
+| Sentry, **Project Settings → Security & Privacy** | **Allowed Domains**: `<production domain>` and the preview addresses, nothing else       |
+| Google Cloud, **Google Auth Platform → Branding** | **Authorized domains**: `<production domain>`                                            |
+
+The authorized redirect URI of the Google client does not change: it stays
+`https://<project ref>.supabase.co/auth/v1/callback`.
+
+## Custom SMTP
+
+Supabase sends the auth emails through an SMTP provider. Production sends from `<production domain>`,
+for example `no-reply@<production domain>`; preview sends from a separate subdomain, for example
+`no-reply@preview.<production domain>`, so that its emails never affect the reputation of production.
+
+1. In the SMTP provider, verify each sending domain, and create one key for each environment, with the
+   permission to send only, limited to the domain of that environment. Turn off open and click
+   tracking: they rewrite the links of the emails and follow the reader.
+2. At the DNS host, add the records that the provider shows, for each sending domain:
+
+   | Record | Name                                                       | Content                                                                 |
+   | ------ | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+   | SPF    | `TXT` on the sending domain, or the one the provider names | The `include:` of the provider, ending in `-all`                        |
+   | DKIM   | `<selector>._domainkey.<sending domain>`                   | The key of the provider                                                 |
+   | DMARC  | `TXT` on `_dmarc.<sending domain>`                         | `v=DMARC1; p=quarantine; adkim=s; aspf=s; rua=mailto:<reports mailbox>` |
+
+   The reports mailbox belongs to the team, never to one person, and is never written in this file.
+   After one report cycle in which every source passes, change `p=quarantine` to `p=reject`.
+
+3. In the Supabase project of that environment, **Authentication → SMTP**, turn on **Enable custom
+   SMTP** and fill in: **Sender email**, **Sender name** (`ShowroomFlash`), **Host**, **Port number**
+   (`465` or `587`), **Username**, **Password** (the key of step 1, typed only there) and **Minimum
+   interval between emails being sent** (`60` seconds).
+4. In **Authentication → Rate Limits**, set:
+
+   | Setting                              | Value                            |
+   | ------------------------------------ | -------------------------------- |
+   | Rate limit for sending emails        | 30 emails an hour                |
+   | Rate limit for sign ups and sign ins | 30 requests per 5 minutes per IP |
+   | Rate limit for token verifications   | 30 requests per 5 minutes per IP |
+
+   These are the defaults of Supabase with a custom SMTP
+   ([rate limits](https://supabase.com/docs/guides/auth/rate-limits), written on 2026-12-16 without a
+   new reading of the page: check them there at the go-live). Raise the email limit only if the
+   **Auth** logs show `over_email_send_rate_limit`.
+
+5. Check it with [Checks after a deployment](#checks-after-a-deployment), steps 5 and 6: the email
+   arrives in the test mailbox, and its headers show `dkim=pass`, `spf=pass` and `dmarc=pass`.
+
+## Switch-over to the domain
+
+In this order, each step checked before the next:
+
+1. The domain is live with HTTPS, and the other form and the `vercel.app` alias redirect to it
+   ([Domain name](#domain-name), steps 1 to 3).
+2. The site URL and the redirect URLs of production ([section 1](#1-supabase)).
+3. `APP_ORIGINS`, the allowed domains of Sentry and the authorized domain of Google Branding.
+4. The custom SMTP ([Custom SMTP](#custom-smtp)).
+5. Step 6 of [Checks after a deployment](#checks-after-a-deployment): a foreign `redirect_to` leads to
+   the site URL.
+
+## Go-live
+
+Before the production project opens to the public, check each setting by its name, never by writing
+its value here:
+
+- [ ] Setup sections 1 to 10, on the production project.
+- [ ] `IMAGE_PROVIDER`, `VISION_PROVIDER`, `PAYMENT_PROVIDER` and `DEMO_TRUST_TEST_IP` are absent from
+      the Edge Function secrets.
+- [ ] `STRIPE_MODE` is `live`, and `STRIPE_SECRET_KEY` is a live key.
+- [ ] `STRIPE_WEBHOOK_SECRET` is the one of the live endpoint of production, different from preview.
+- [ ] `STRIPE_PORTAL_CONFIGURATION` is the live portal configuration.
+- [ ] `APP_ORIGINS` is exactly `https://<production domain>`.
+- [ ] `DEMO_IP_SECRET` and `DEMO_DAILY_CAP` are set and different from preview, and the client IP
+      header of the demo is checked: two demos from one IP, the second refused; from another IP, accepted.
+- [ ] [Custom SMTP](#custom-smtp) and [Domain name](#domain-name), in the order of
+      [Switch-over to the domain](#switch-over-to-the-domain).
+- [ ] `readRealPublisher` in `src/legal/publisher.ts` is filled; then Google sign-in is turned on
+      ([section 7](#7-google-sign-in)).
+- [ ] `src/legal/processors.ts` lists every processor used at launch, Stripe and the SMTP provider
+      included.
+- [ ] Sentry ([section 3](#3-sentry)): IP addresses not stored, and the allowed domains.
+- [ ] [Checks after a deployment](#checks-after-a-deployment), every step, on production.
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
@@ -415,12 +516,13 @@ On preview, signed in to Vercel. On production, do steps 1 to 3 and 5 after each
    })
    ```
 
-5. Ask for a password recovery email for a member of the Supabase team, in **Authentication → Users**:
-   it arrives in French, and its link opens "Continuer" in this environment.
-6. Ask for one with a foreign address, with the publishable key. The link must lead to the site URL:
+5. Ask for a password recovery email for the test mailbox of the team: it arrives in French, from the
+   sender of [Custom SMTP](#custom-smtp), and its link opens "Continuer" in this environment.
+6. Ask for one with a foreign address, with the publishable key. In the test mailbox, the link must lead
+   to the site URL:
 
    ```bash
    curl -X POST "https://<host>/auth/v1/recover?redirect_to=https://attacker.example" \
      -H "apikey: <publishable key>" -H "Content-Type: application/json" \
-     -d '{"email":"<team member>"}'
+     -d '{"email":"<test mailbox>"}'
    ```

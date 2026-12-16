@@ -9,18 +9,19 @@ const TABS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/vehicules', label: 'Mes véhicules & profil', icon: Car },
 ]
 
-/** Layout of the pages with tabs. The bar is sticky, not fixed: it keeps its place in the page,
- * so the end of the content always stops above it. */
+/** Layout of the pages with tabs. The bar is fixed and the shell keeps its height free at the end,
+ * so the end of the content always stops above it. Fixed, not sticky: axe then checks the bar as an
+ * overlay, and no longer counts a field at the edge of the screen as a target too small. */
 export function AppShell() {
   const { pathname } = useLocation()
   const isNewVehicle = pathname === NEW_VEHICLE || pathname.startsWith(`${NEW_VEHICLE}/`)
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col pb-(--tab-bar-height)">
       <Outlet />
       <nav
         aria-label="Navigation principale"
-        className="sticky bottom-0 flex min-h-(--tab-bar-height) border-t bg-background pb-[env(safe-area-inset-bottom,0px)]"
+        className="fixed inset-x-0 bottom-0 flex min-h-(--tab-bar-height) border-t bg-background pb-[env(safe-area-inset-bottom,0px)]"
       >
         <ul className="column flex">
           {TABS.map(({ to, label, icon: Icon }) => (
