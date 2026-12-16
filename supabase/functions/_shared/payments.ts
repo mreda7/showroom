@@ -8,6 +8,7 @@ import {
   type Offer,
   type SessionInput,
   type StripeApi,
+  type StripeClient,
   type StripePrice,
 } from './stripe.ts'
 
@@ -40,7 +41,56 @@ export interface Payments {
   findSession(id: string): Promise<FoundSession>
 }
 
+export type Plan = 'starter' | 'pro'
+
+/** The catalogue Price of a plan, and what one paid invoice of it must hold. */
+export interface PlanPrice extends CatalogueEntry {
+  plan: Plan
+  currency: 'eur'
+  /** In cents, VAT included as the tax behavior of the Price says: the `amount_paid` of an invoice. */
+  amountPaid: number
+}
+
+/** What the webhook needs from the provider for the subscription events. Every method may throw. */
+export interface SubscriptionPayments {
+  /** The checked Prices of the plans; a plan whose Price is outside the contract is left out. */
+  plans(): Promise<PlanPrice[]>
+  /**
+   * The subscription as the provider holds it now (Stripe: `GET /v1/subscriptions/{id}`). The simulated
+   * provider has no state: it answers `delivered`, the object of the event.
+   */
+  currentSubscription(id: string, delivered: unknown): Promise<unknown>
+}
+
 const MAX_CREDITS = 1000
+const PLANS: readonly Plan[] = ['starter', 'pro']
+
+/**
+ * The French standard VAT rate: article 278 of the French tax code (Code général des impôts), on
+ * Légifrance, "Le taux normal de la taxe sur la valeur ajoutée est fixé à 20 %", in force since
+ * 2014-01-01. Checked 2026-12-16 against that text, not on the site: the VAT advice confirms it.
+ */
+export const FRANCE_VAT_RATE = 0.2
+
+/** `numerator / denominator` rounded half-up, for non-negative integers: no floating point error. */
+const divideHalfUp = (numerator: number, denominator: number) =>
+  Math.floor((2 * numerator + denominator) / (2 * denominator))
+
+/** The amounts in cents. The rate goes through basis points, so the arithmetic stays exact. */
+export function vatAmounts(
+  unitAmount: number,
+  taxBehavior: StripePrice['tax_behavior'],
+): { amountExclVat: number; amountInclVat: number } {
+  const base = 10_000
+  const withVat = base + Math.round(FRANCE_VAT_RATE * base)
+  if (taxBehavior === 'inclusive') {
+    return {
+      amountExclVat: divideHalfUp(unitAmount * base, withVat),
+      amountInclVat: unitAmount,
+    }
+  }
+  return { amountExclVat: unitAmount, amountInclVat: divideHalfUp(unitAmount * withVat, base) }
+}
 
 /** The catalogue entry of a price, or null when it is not one this offer may sell. */
 export function checkPrice(offer: Offer, price: StripePrice | undefined): CatalogueEntry | null {
@@ -77,6 +127,28 @@ export function createPayments(api: StripeApi): Payments {
       }
       return { status, url }
     },
+  }
+}
+
+function createSubscriptionPayments(
+  api: StripeApi,
+  current: SubscriptionPayments['currentSubscription'],
+): SubscriptionPayments {
+  return {
+    async plans() {
+      const prices = await api.listPrices([...PLANS])
+      return PLANS.flatMap((plan) => {
+        const price = prices.find(({ lookup_key }) => lookup_key === plan)
+        const entry = checkPrice(plan, price)
+        const amount = price?.unit_amount
+        if (!entry || typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 0) {
+          return []
+        }
+        const amountPaid = vatAmounts(amount, price?.tax_behavior).amountInclVat
+        return [{ ...entry, plan, currency: 'eur' as const, amountPaid }]
+      })
+    },
+    currentSubscription: current,
   }
 }
 
@@ -126,16 +198,37 @@ export const simulatedStripe: StripeApi = {
 }
 
 /**
- * The provider of the environment, or null when payments are not configured. `PAYMENT_PROVIDER=simulated`
- * is set on the local stack only. Otherwise, `STRIPE_SECRET_KEY` must be in the mode of `STRIPE_MODE`,
- * so that a test key never serves production, nor a live key a preview.
+ * The Stripe client of the environment, `simulated`, or null when payments are not configured.
+ * `PAYMENT_PROVIDER=simulated` is set on the local stack only. Otherwise, `STRIPE_SECRET_KEY` must be in
+ * the mode of `STRIPE_MODE`, so that a test key never serves production, nor a live key a preview.
  */
-export function choosePayments(get: (name: string) => string | undefined): Payments | null {
+function chooseStripe(
+  get: (name: string) => string | undefined,
+): StripeClient | 'simulated' | null {
   const provider = get('PAYMENT_PROVIDER')
-  if (provider === 'simulated') return createPayments(simulatedStripe)
+  if (provider === 'simulated') return 'simulated'
   if (provider) return null
   const key = get('STRIPE_SECRET_KEY')
   const mode = get('STRIPE_MODE')
   if (!key || (mode !== 'test' && mode !== 'live') || keyMode(key) !== mode) return null
-  return createPayments(createStripe(key))
+  return createStripe(key)
+}
+
+/** The provider of the environment, or null when payments are not configured: see `chooseStripe`. */
+export function choosePayments(get: (name: string) => string | undefined): Payments | null {
+  const stripe = chooseStripe(get)
+  if (!stripe) return null
+  return createPayments(stripe === 'simulated' ? simulatedStripe : stripe)
+}
+
+/** The provider of the subscription events, or null when payments are not configured. */
+export function chooseSubscriptionPayments(
+  get: (name: string) => string | undefined,
+): SubscriptionPayments | null {
+  const stripe = chooseStripe(get)
+  if (!stripe) return null
+  if (stripe === 'simulated') {
+    return createSubscriptionPayments(simulatedStripe, async (_id, delivered) => delivered)
+  }
+  return createSubscriptionPayments(stripe, (id) => stripe.retrieveSubscription(id))
 }
