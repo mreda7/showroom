@@ -145,7 +145,8 @@ describe('the table', () => {
         await insertEvent({ name, userId: actors.userA.id })
       }
       const { rows } = await db.query<{ count: number }>(
-        'select count(*)::int as count from public.events where user_id = $1',
+        `select count(*)::int as count from public.events
+        where user_id = $1 and name in ('checkout_started', 'pack_purchased')`,
         [actors.userA.id],
       )
       expect(rows).toEqual([{ count: 4 }])
@@ -156,7 +157,8 @@ describe('the table', () => {
     const { data, error } = await actors.admin.auth.admin.createUser({
       email: newTestEmail(),
       password: crypto.randomUUID(),
-      email_confirm: true,
+      // Unverified: the account records no signup_completed of its own.
+      email_confirm: false,
     })
     if (error) throw error
     const id = await insertEvent({

@@ -2,7 +2,7 @@ import { PROCESSORS } from '@/legal/processors'
 import type { Publisher } from '@/legal/publisher'
 import { EmailLink, ExternalLink, Section } from '@/legal/section'
 
-export const PRIVACY_DATE = '16 décembre 2026'
+export const PRIVACY_DATE = '17 décembre 2026'
 
 /**
  * Describes what the application does today: change it in the same pull request as a new use of
@@ -32,6 +32,10 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>
             Origine de votre inscription : la source, le support et la campagne indiqués dans
             l’adresse qui vous a amené (paramètres utm), enregistrés avec le compte.
+          </li>
+          <li>
+            Étapes de votre utilisation : essai, inscription, premier pack gratuit, début de
+            paiement et paiement, avec leur date.
           </li>
           <li>
             Crédits : historique des crédits reçus et utilisés, dont le crédit d’essai gratuit.
@@ -136,6 +140,7 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
             votre demande.
           </li>
           <li>Origine de l’inscription : avec le compte.</li>
+          <li>Étapes d’utilisation : 13 mois ; le lien avec le compte disparaît avec lui.</li>
           <li>
             Historique des crédits : tant que le compte existe ; après sa suppression, conservé sans
             lien avec le compte jusqu’à 10 ans après chaque opération, comme pièce comptable.
@@ -150,6 +155,10 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
             ans, même après la suppression du compte, pour empêcher un second essai gratuit.
           </li>
           <li>Empreinte de l’adresse IP de l’essai sans compte : 24 heures, puis suppression.</li>
+          <li>
+            Campagne de l’adresse de l’essai sans compte : conservée avec l’essai 24 heures, puis
+            suppression ; seule l’étape « essai » la garde, sans lien avec un compte.
+          </li>
           <li>
             Photo et aperçu de l’essai sans compte : la photo n’est pas conservée après la création
             de l’aperçu, et l’aperçu est supprimé au bout de 24 heures. Leur conservation chez

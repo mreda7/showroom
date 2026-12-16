@@ -308,3 +308,16 @@ test('the privacy notice gives the origin of the sign-up, without any tracker', 
     /ni cookie publicitaire, ni mesure d’audience.*campagnes.*paramètres de l’adresse.*rien.*appareil/i,
   )
 })
+
+test('the privacy notice gives the steps of use, and how long they are kept', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  expect(textOf(/^Données utilisées$/)).toContain(
+    'Étapes de votre utilisation : essai, inscription, premier pack gratuit, début de paiement et paiement, avec leur date.',
+  )
+  expect(textOf(/^Durée de conservation$/)).toContain(
+    'Étapes d’utilisation : 13 mois ; le lien avec le compte disparaît avec lui.',
+  )
+})

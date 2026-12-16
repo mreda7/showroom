@@ -65,7 +65,7 @@ async function attemptsOf(ip: string): Promise<number> {
 }
 
 describe('the table', () => {
-  test('has exactly the four columns', async () => {
+  test('has exactly the five columns', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
       where table_schema = 'public' and table_name = 'demo_attempts' order by ordinal_position`,
@@ -76,6 +76,7 @@ describe('the table', () => {
       'ip_hmac',
       'status',
       'created_at',
+      'campaign',
     ])
   })
 
