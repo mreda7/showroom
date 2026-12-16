@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "imagescript": "npm:imagescript@4.3.0"
+  }
+}

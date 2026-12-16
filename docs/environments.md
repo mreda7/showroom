@@ -226,6 +226,39 @@ To check, after minute 17, open **Integrations → Cron → raw-uploads-cleanup*
 and `select status_code, content from net._http_response order by created desc limit 1` shows `200`
 and `{"deleted": n}`.
 
+### 10. Generation of the vehicle packs
+
+The function `generate-vehicle-pack` answers `503 generation_unavailable`, without using a credit,
+until the project has all of these:
+
+- the Edge Function secrets `PHOTOROOM_API_KEY` and `OPENAI_API_KEY` (step 8 sets the second);
+- in **Integrations → Vault**, the secrets `vehicle_pack_worker_url` and `vehicle_pack_worker_secret`
+  of the worker that generates the packs.
+
+The worker is the function `vehicle-pack-task`: the database calls it once for each photo and for the
+listing, which OpenAI writes with the key of step 8. With the same key, OpenAI finds the plates to
+mask and checks each final photo. To set it up, as in step 9:
+
+1. Generate one secret for each environment, and set it as the Edge Function secret
+   `VEHICLE_PACK_TASK_SECRET` of that project.
+2. In **Integrations → Vault** of the same project, add `vehicle_pack_worker_url`,
+   `https://<project ref>.supabase.co/functions/v1/vehicle-pack-task`, and
+   `vehicle_pack_worker_secret`, the same value as step 1.
+
+Every minute, the job `fail-stuck-vehicle-packs` of pg_cron fails and refunds a pack still processing
+after 5 minutes. It needs no secret.
+
+On the local stack, add the same two Vault secrets once, with the URL that the database reaches and the
+value of `supabase/config.jsonc`:
+
+```sql
+select vault.create_secret('http://api.supabase.internal:8000/functions/v1/vehicle-pack-task',
+  'vehicle_pack_worker_url');
+select vault.create_secret('local-only-vehicle-pack-task', 'vehicle_pack_worker_secret');
+```
+
+Never set `IMAGE_PROVIDER` or `VISION_PROVIDER` on a hosted project: they are for the local stack only.
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes

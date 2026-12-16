@@ -22,6 +22,7 @@
     "vitest.integration.config.ts",
     "tooling",
     "tests/integration",
-    "evals"
+    "evals",
+    "supabase/functions/**/*.test.ts"
   ]
 }

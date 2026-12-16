@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 
 import { Field } from '@/components/field'
 import { Page } from '@/components/page'
@@ -12,15 +13,15 @@ import { supabase } from '@/lib/supabase'
 import { useInvalidFocus } from '@/lib/use-invalid-focus'
 import { lastYear, MAX_LENGTH, parseDetails, type DetailErrors } from '@/lib/vehicle-details'
 import {
+  clearDraft,
   isDraftOpen,
   type DraftChange,
   type VehicleDetails,
   type VehicleDraft,
 } from '@/lib/vehicle-draft'
+import { explainStart, firstPackBody, startVehiclePack } from '@/lib/vehicle-pack'
 
 const NO_CREDIT = 'Vous n’avez plus de pack disponible. Les formules payantes arrivent bientôt.'
-/** Until M2-US3 wires the generation. */
-const SOON = 'La génération sera bientôt disponible.'
 const ANALYSING = 'Analyse de la photo…'
 const SUGGESTED = 'Suggéré, à vérifier'
 
@@ -107,7 +108,9 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
   const isAnalysing = usePrefill(draft, onChange, credit)
   const [errors, setErrors] = useState<DetailErrors>({})
   const form = useInvalidFocus(errors)
-  const [isReady, setIsReady] = useState(false)
+  const [isStarting, setIsStarting] = useState(false)
+  const [startError, setStartError] = useState<string>()
+  const navigate = useNavigate()
   const { details, prefill } = draft
   const isSuggested = prefill?.suggested !== undefined && !prefill.touched
 
@@ -116,7 +119,6 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
   }, [focusHeading])
 
   const change = (key: keyof VehicleDetails, value: string) => {
-    setIsReady(false)
     onChange({ details: { ...details, [key]: value } })
   }
 
@@ -139,7 +141,19 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
           event.preventDefault()
           const parsed = parseDetails(details)
           setErrors(parsed.errors)
-          setIsReady(Object.keys(parsed.errors).length === 0)
+          if (Object.keys(parsed.errors).length > 0 || isStarting) return
+          setIsStarting(true)
+          setStartError(undefined)
+          void startVehiclePack(supabase, firstPackBody(draft), draft.userId).then((answer) => {
+            if (answer.result === 'accepted') {
+              // Only now: until the answer, the same key can be sent again.
+              clearDraft()
+              void navigate(`/vehicules/${answer.vehicleId}`, { replace: true })
+              return
+            }
+            setIsStarting(false)
+            setStartError(explainStart(answer))
+          })
         }}
       >
         <div>
@@ -151,7 +165,6 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
             value={details.makeModel}
             hint={isSuggested ? SUGGESTED : undefined}
             onChange={(event) => {
-              setIsReady(false)
               onChange({
                 details: { ...details, makeModel: event.target.value },
                 // Any edit is the user's own value: a later suggestion is discarded.
@@ -229,7 +242,7 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
           <Button
             type="submit"
             glow={!noCredit}
-            disabled={noCredit}
+            disabled={noCredit || isStarting}
             aria-describedby={noCredit ? noticeId : undefined}
           >
             Générer le Pack Véhicule
@@ -239,7 +252,11 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
               {NO_CREDIT}
             </p>
           )}
-          <div role="status">{isReady && <p className="text-center text-primary">{SOON}</p>}</div>
+          {startError && (
+            <p role="alert" className="text-center text-destructive">
+              {startError}
+            </p>
+          )}
         </div>
       </form>
     </Page>

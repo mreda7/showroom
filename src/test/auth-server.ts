@@ -122,6 +122,53 @@ export const credits = (
   }
 }
 
+/** The vehicle that `generate-vehicle-pack` creates by default. */
+export const VEHICLE_ID = '6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b'
+
+interface VehicleRow {
+  id: string
+  title: string | null
+  status: 'processing' | 'completed' | 'failed'
+  original_photos: string[]
+  generated_photos: string[]
+  ad_copy: { title: string; hook: string; bullets: string[]; call_to_action: string } | null
+  photos_expire_at: string | null
+}
+
+/** The answer of the server to a read of the vehicle: one row, processing unless told otherwise. */
+export const vehicle = (values: Partial<VehicleRow> = {}): Answer => ({
+  status: 200,
+  body: [
+    {
+      id: VEHICLE_ID,
+      title: null,
+      status: 'processing',
+      original_photos: [`${USER.id}/draft/photo-1`],
+      generated_photos: [],
+      ad_copy: null,
+      photos_expire_at: null,
+      ...values,
+    },
+  ],
+})
+
+interface PackRequest {
+  owner: string | null
+  body: Record<string, unknown>
+}
+
+/** What the browser sent to the function `generate-vehicle-pack`, in order. */
+export const packRequests: PackRequest[] = []
+/** The queries of the browser on the vehicles, in order. */
+export const vehicleReads: URLSearchParams[] = []
+/** The paths of `showroom-outputs` whose signed URL the browser asked for, in order. */
+export const outputSignRequests: { path: string; expiresIn: unknown }[] = []
+/** The paths of `showroom-outputs` that the browser fetched through a signed URL, in order. */
+export const outputFetches: string[] = []
+
+/** The bytes that Storage gives for an object of `showroom-outputs`. */
+export const outputBytes = (path: string) => new TextEncoder().encode(`photo ${path}`)
+
 /** Stands for the auth server: the real client runs, only the network is replaced. */
 export function startAuthServer() {
   requests.length = 0
@@ -134,6 +181,17 @@ export function startAuthServer() {
   rawSignRequests.length = 0
   creditRequests.length = 0
   prefillRequests.length = 0
+  packRequests.length = 0
+  vehicleReads.length = 0
+  outputSignRequests.length = 0
+  outputFetches.length = 0
+  const outputSignAnswers: Answer[] = []
+  const failedOutputFetches = new Map<string, Answer>()
+  let heldOutputFetches: Promise<void> | undefined
+  const packAnswers: Answer[] = []
+  let packAnswer: Answer = { status: 200, body: { vehicleId: VEHICLE_ID, status: 'processing' } }
+  const vehicleAnswers: Answer[] = []
+  let vehicleAnswer = vehicle()
   // As the function without a provider: no suggestion.
   let prefillAnswer: Answer | 'silent' = {
     status: 200,
@@ -223,6 +281,39 @@ export function startAuthServer() {
         })
       }
       return respond(prefillAnswer)
+    }
+    if (path === '/functions/v1/generate-vehicle-pack') {
+      packRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      })
+      return respond(packAnswers.shift() ?? packAnswer)
+    }
+    if (path === '/rest/v1/vehicles') {
+      vehicleReads.push(url.searchParams)
+      return respond(vehicleAnswers.shift() ?? vehicleAnswer)
+    }
+    const outputSigned = /^\/storage\/v1\/object\/sign\/showroom-outputs\/(.+)$/.exec(path)
+    if (outputSigned?.[1] && (init?.method ?? 'GET') === 'GET') {
+      const object = decodeURIComponent(outputSigned[1])
+      outputFetches.push(object)
+      if (heldOutputFetches) await heldOutputFetches
+      const failure = failedOutputFetches.get(object)
+      if (failure) return respond(failure)
+      return new Response(outputBytes(object), {
+        status: 200,
+        headers: { 'Content-Type': 'image/jpeg' },
+      })
+    }
+    if (outputSigned?.[1]) {
+      const next = outputSignAnswers.shift()
+      const { expiresIn } = JSON.parse(String(init?.body)) as { expiresIn: unknown }
+      outputSignRequests.push({ path: decodeURIComponent(outputSigned[1]), expiresIn })
+      if (next) return respond(next)
+      return respond({
+        status: 200,
+        body: { signedURL: `/object/sign/showroom-outputs/${outputSigned[1]}?token=output-token` },
+      })
     }
     if (path === '/storage/v1/object/raw-uploads' && init?.method === 'DELETE') {
       const { prefixes } = JSON.parse(String(init.body)) as { prefixes: string[] }
@@ -342,6 +433,41 @@ export function startAuthServer() {
     /** The answer of Storage to the next signed URL of `raw-uploads`, once. */
     answerNextRawSign: (next: Answer) => {
       rawSignAnswers.push(next)
+    },
+    /** The answer of `generate-vehicle-pack`. By default, it starts the vehicle `VEHICLE_ID`. */
+    answerPack: (next: Answer) => {
+      packAnswer = next
+    },
+    /** The next calls of `generate-vehicle-pack` get these answers, in order, then the usual one. */
+    answerNextPacks: (...next: Answer[]) => {
+      packAnswers.push(...next)
+    },
+    /** The answer to every read of the vehicles. By default, `VEHICLE_ID` is processing. */
+    answerVehicle: (next: Answer) => {
+      vehicleAnswer = next
+    },
+    /** The next reads of the vehicles get these answers, in order, then the usual one. */
+    answerNextVehicles: (...next: Answer[]) => {
+      vehicleAnswers.push(...next)
+    },
+    /** The answer of Storage to the next signed URLs of `showroom-outputs`, in order, then one each. */
+    answerNextOutputSigns: (...next: Answer[]) => {
+      outputSignAnswers.push(...next)
+    },
+    /** The fetch of this object of `showroom-outputs` gets this answer. By default, its bytes. */
+    failOutputFetch: (path: string, next: Answer) => {
+      failedOutputFetches.set(path, next)
+    },
+    /** The fetches of `showroom-outputs` wait, until the function that it returns is called. */
+    holdOutputFetches: () => {
+      let release = () => {}
+      heldOutputFetches = new Promise((resolve) => {
+        release = resolve
+      })
+      return () => {
+        heldOutputFetches = undefined
+        release()
+      }
     },
     /** The answer of Storage to a signed URL. By default, it gives one. */
     answerSign: (next: Answer) => {

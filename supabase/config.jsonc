@@ -66,18 +66,32 @@
     "garage-logo": { "verify_jwt": true },
     "raw-upload": { "verify_jwt": true },
     "prefill-vehicle": { "verify_jwt": true },
+    "generate-vehicle-pack": { "verify_jwt": true },
     // pg_cron sends no Supabase key: the function checks its own secret, `X-Cleanup-Secret`.
     "raw-uploads-cleanup": { "verify_jwt": false },
+    // pg_net sends no Supabase key: the function checks its own secret, `Authorization: Bearer`.
+    // The font of the plates is read from disk, so the deploy bundles it.
+    "vehicle-pack-task": {
+      "verify_jwt": false,
+      "static_files": ["./functions/_shared/fonts/*.ttf"],
+    },
   },
 
   // Secrets of the local Edge Functions only: hosted projects never read this file
   // (https://supabase.com/docs/guides/local-development/cli/config#edge_runtime.secrets, 2026-12-15).
-  // The pre-fill answers "Peugeot 308" without network or key. The cleanup secret is a local-only,
-  // public value: hosted projects get their own (docs/environments.md).
+  // The pre-fill answers "Peugeot 308" without network or key, and the generation needs no Photoroom
+  // key. The cleanup and worker secrets are local-only, public values: hosted projects get their own
+  // (docs/environments.md).
   "edge_runtime": {
+    // A worker serves many requests, so the work of `EdgeRuntime.waitUntil` survives the answer. Key and
+    // values from the config schema of the Supabase CLI 3.6.0 (`per_worker` or `oneshot`), checked
+    // 2026-12-16: https://supabase.com/docs/guides/local-development/cli/config#edge_runtime.policy
+    "policy": "per_worker",
     "secrets": {
       "VISION_PROVIDER": "simulated",
+      "IMAGE_PROVIDER": "simulated",
       "RAW_UPLOADS_CLEANUP_SECRET": "local-only-raw-uploads-cleanup",
+      "VEHICLE_PACK_TASK_SECRET": "local-only-vehicle-pack-task",
     },
   },
 }
