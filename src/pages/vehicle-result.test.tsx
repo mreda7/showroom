@@ -49,6 +49,7 @@ const PHOTOS_GONE = 'Les photos ne sont plus disponibles. Recommencez avec de no
 const LOST =
   'Connexion perdue. La génération continue : le résultat s’affichera dès le retour du réseau.'
 const NOT_FOUND = 'Véhicule introuvable.'
+const UNREADABLE = 'Impossible d’afficher l’état de la génération pour le moment.'
 
 let server: ReturnType<typeof startAuthServer>
 
@@ -276,6 +277,26 @@ test('a read without network says that the generation goes on, until a read succ
   expect(await screen.findByText(AVAILABLE)).toBeVisible()
   expect(screen.queryByText(LOST)).not.toBeInTheDocument()
   expect(reportError).not.toHaveBeenCalled()
+})
+
+test('reads refused three times in a row stop with a message, and "Réessayer" reads again', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const refused = { status: 500, body: { message: 'fictitious failure' } }
+  server.answerNextVehicles(refused, refused, refused)
+  server.answerVehicle(COMPLETED)
+  await openResult()
+
+  await vi.advanceTimersByTimeAsync(4_000)
+  expect(await screen.findByRole('alert')).toHaveTextContent(UNREADABLE)
+  expect(vehicleReads).toHaveLength(3)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(vehicleReads).toHaveLength(3)
+
+  fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Réessayer' }))
+
+  expect(await screen.findByText(AVAILABLE)).toBeVisible()
+  expect(vehicleReads).toHaveLength(4)
+  expect(screen.queryByText(UNREADABLE)).not.toBeInTheDocument()
 })
 
 test('a browser offline shows the alert, and the next read removes it', async () => {

@@ -21,10 +21,13 @@ const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const READ_EVERY_MS = 2000
 /** Without network, the reads slow down until one succeeds. */
 const READ_OFFLINE_EVERY_MS = 5000
+/** After this many unreadable answers in a row, the reads stop and the screen offers a retry. */
+const MAX_UNREADABLE = 3
 
 const LOADING = 'Génération en cours...'
 const LOST =
   'Connexion perdue. La génération continue : le résultat s’affichera dès le retour du réseau.'
+const UNREADABLE = 'Impossible d’afficher l’état de la génération pour le moment.'
 const NOT_FOUND = 'Véhicule introuvable.'
 const PHONE_HINT = 'Ajoutez votre numéro de téléphone à votre profil pour l’inclure dans l’annonce.'
 
@@ -41,12 +44,20 @@ export function VehicleResultPage() {
 
 /**
  * Reads the vehicle every 2 s while it is processing, every 5 s while the network is lost, and stops
- * on a final status or when the page is left. `lost` until a read succeeds.
+ * on a final status or when the page is left. `lost` until a read succeeds. `unreadable` after a few
+ * refused reads in a row: the reads stop until `retry`.
  */
-function useVehicle(id: string): { vehicle: Shown; lost: boolean } {
+function useVehicle(id: string): {
+  vehicle: Shown
+  lost: boolean
+  unreadable: boolean
+  retry: () => void
+} {
   const isValid = IS_UUID.test(id)
   const [vehicle, setVehicle] = useState<Shown>(isValid ? undefined : 'missing')
   const [lost, setLost] = useState(() => !navigator.onLine)
+  const [unreadable, setUnreadable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const goOffline = () => {
@@ -62,9 +73,15 @@ function useVehicle(id: string): { vehicle: Shown; lost: boolean } {
     if (!isValid) return
     let isCurrent = true
     let timer: ReturnType<typeof setTimeout> | undefined
+    let unreadableInARow = 0
     const read = async () => {
       const answer = await readVehicle(supabase, id)
       if (!isCurrent) return
+      unreadableInARow = answer === 'unreadable' ? unreadableInARow + 1 : 0
+      if (unreadableInARow >= MAX_UNREADABLE) {
+        setUnreadable(true)
+        return
+      }
       if (answer === 'network') {
         setLost(true)
       } else if (answer !== 'unreadable') {
@@ -80,13 +97,18 @@ function useVehicle(id: string): { vehicle: Shown; lost: boolean } {
       isCurrent = false
       clearTimeout(timer)
     }
-  }, [id, isValid])
+  }, [id, isValid, attempt])
 
-  return { vehicle, lost }
+  const retry = () => {
+    setUnreadable(false)
+    setAttempt((count) => count + 1)
+  }
+
+  return { vehicle, lost, unreadable, retry }
 }
 
 function VehicleResult({ id }: { id: string }) {
-  const { vehicle, lost } = useVehicle(id)
+  const { vehicle, lost, unreadable, retry } = useVehicle(id)
   const heading = useRef<HTMLHeadingElement>(null)
   const view =
     vehicle === undefined ? 'processing' : vehicle === 'missing' ? 'missing' : vehicle.status
@@ -111,7 +133,15 @@ function VehicleResult({ id }: { id: string }) {
   return (
     <Page title="Résultat" header={<StepProgress step={3} of={3} />} headingRef={heading}>
       <p className="text-muted-foreground">{vehicle?.title ?? 'Véhicule'}</p>
-      {lost && view === 'processing' && (
+      {unreadable && view === 'processing' && (
+        <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border p-4 text-sm">
+          <p>{UNREADABLE}</p>
+          <Button variant="outline" onClick={retry}>
+            Réessayer
+          </Button>
+        </div>
+      )}
+      {!unreadable && lost && view === 'processing' && (
         <p role="alert" className="rounded-xl border p-4 text-sm">
           {LOST}
         </p>
