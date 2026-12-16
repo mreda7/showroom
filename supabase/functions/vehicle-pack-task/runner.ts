@@ -174,6 +174,8 @@ export async function runTask(task: Task, deps: Deps, deadline: number): Promise
       output = await attempt(task, deps, providers, signal)
     } catch (caught) {
       error = codeOf(caught, signal)
+      // The timer may fire a millisecond before Date.now() reaches the deadline: no retry after it.
+      if (signal.aborted) break
     }
   }
 
