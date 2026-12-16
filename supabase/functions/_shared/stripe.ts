@@ -6,11 +6,12 @@
 // - Checkout session: https://docs.stripe.com/api/checkout/sessions/create (`mode`, `customer`,
 //   `line_items[][price|quantity]`, `client_reference_id`, `metadata`, `locale`,
 //   `invoice_creation[enabled]`, `automatic_tax[enabled]`, `billing_address_collection`,
-//   `tax_id_collection[enabled]`, `customer_update[name|address]`, `success_url`, `cancel_url`);
+//   `tax_id_collection[enabled]`, `customer_update[name|address]`, `success_url`, `cancel_url`,
+//   `subscription_data[metadata]`, `allow_promotion_codes`; `invoice_creation` is for `mode=payment` only);
 //   https://docs.stripe.com/api/checkout/sessions/retrieve (`status`, `url`, `expires_at`);
 // - customer: https://docs.stripe.com/api/customers/create (`metadata`);
 // - prices: https://docs.stripe.com/api/prices/list (`lookup_keys[]`, `active`; `type`, `currency`,
-//   `tax_behavior`);
+//   `tax_behavior`, `recurring[interval]`);
 // - subscription: https://docs.stripe.com/api/subscriptions/retrieve.
 
 const API = 'https://api.stripe.com/v1'
@@ -30,6 +31,8 @@ export interface StripePrice {
   /** `inclusive`, `exclusive` or `unspecified`: anything but `inclusive` counts as exclusive. */
   tax_behavior?: string | null
   metadata: Record<string, string>
+  /** Null for a one-time Price. */
+  recurring?: { interval: string } | null
 }
 
 export interface StripeSession {
@@ -65,10 +68,22 @@ type Params = Record<string, string>
 /** The page where Stripe sends the user after payment. */
 export const successUrl = (origin: string) => `${origin}/paiement?session_id={CHECKOUT_SESSION_ID}`
 
-/** The form parameters of a Checkout session, read field by field: nothing else passes. */
+/**
+ * The form parameters of a Checkout session, read field by field: nothing else passes. Discovery is a
+ * payment; Starter and Pro are subscriptions, whose invoices Stripe creates itself.
+ */
 export function sessionParams(input: SessionInput): Params {
+  const mode: Params =
+    input.offer === 'discovery'
+      ? { mode: 'payment', 'invoice_creation[enabled]': 'true' }
+      : {
+          mode: 'subscription',
+          'subscription_data[metadata][user_id]': input.userId,
+          // No coupon: the webhook expects the amount of the catalogue on each invoice.
+          allow_promotion_codes: 'false',
+        }
   return {
-    mode: 'payment',
+    ...mode,
     customer: input.customer,
     'line_items[0][price]': input.price,
     'line_items[0][quantity]': '1',
@@ -77,7 +92,6 @@ export function sessionParams(input: SessionInput): Params {
     'metadata[user_id]': input.userId,
     'metadata[checkout_id]': input.checkoutId,
     locale: 'fr',
-    'invoice_creation[enabled]': 'true',
     'automatic_tax[enabled]': 'true',
     billing_address_collection: 'required',
     'tax_id_collection[enabled]': 'true',
