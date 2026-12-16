@@ -63,7 +63,7 @@ test.describe('the launch journey', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a visitor tries the demo, signs up, generates the free pack, then buys the Discovery Pack, without errors', async ({
+  test('a visitor tries the demo, signs up, generates the free pack, then buys the Discovery Pack, without errors', async ({
     page,
     visitor,
   }) => {
