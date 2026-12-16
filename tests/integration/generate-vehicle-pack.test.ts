@@ -175,11 +175,16 @@ async function spendTrial(userId: string) {
 beforeAll(async () => {
   db = await openDatabase()
   actors = await createTestActors()
-  // The worker of BON-243 is not deployed by the tests: any URL and secret make it configured.
+  // Any URL and secret make the worker configured. pg_net refuses a URL without a scheme, and an
+  // unreachable host only fails the call, after the commit.
   for (const name of WORKER_SECRETS) {
     const { rows } = await db.query('select 1 from vault.secrets where name = $1', [name])
     if (rows.length > 0) continue
-    await db.query('select vault.create_secret($1, $2)', [`test-value-of-${name}`, name])
+    const value =
+      name === 'vehicle_pack_worker_url'
+        ? 'https://worker.example.test/run'
+        : `test-value-of-${name}`
+    await db.query('select vault.create_secret($1, $2)', [value, name])
     createdSecrets.push(name)
   }
 })
