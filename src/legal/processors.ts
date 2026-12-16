@@ -59,7 +59,7 @@ export const PROCESSORS: Processor[] = [
     name: 'OpenAI',
     company: 'OpenAI Ireland Limited, Irlande',
     role: 'Suggestion de la marque et du modèle à partir de la première photo d’un véhicule, rédaction de l’annonce, et détection et vérification du masquage des plaques.',
-    data: 'La première photo du véhicule ; quand le masquage est activé, chaque photo du véhicule avec sa plaque avant masquage, puis la photo finale, sans nom ni logo du garage ; pour l’annonce, la marque et le modèle, le carburant et la boîte, les notes, la carrosserie et la couleur. Jamais l’email, l’identifiant du compte, le téléphone ni le prix. Conservés au plus 30 jours pour la détection des abus, jamais utilisés pour l’entraînement.',
+    data: 'La première photo du véhicule ; quand le masquage est activé, chaque photo du véhicule avec sa plaque avant masquage, puis la photo finale, où la plaque porte le logo ou le nom du garage ; pour l’annonce, la marque et le modèle, le carburant et la boîte, les notes, la carrosserie et la couleur. Jamais l’email, l’identifiant du compte, le téléphone ni le prix. Conservés au plus 30 jours pour la détection des abus, jamais utilisés pour l’entraînement.',
     location: 'États-Unis.',
     transfer: 'Clauses contractuelles types de la Commission européenne.',
   },
@@ -67,7 +67,7 @@ export const PROCESSORS: Processor[] = [
     name: 'Photoroom',
     company: 'Photoroom SAS, France',
     role: 'Mise en scène des photos d’un véhicule dans le décor choisi.',
-    data: 'Les photos du véhicule, plaque masquée quand le masquage est activé, sans nom, logo, note ni identifiant du compte. Jamais utilisées pour l’entraînement.',
+    data: 'Les photos du véhicule ; quand le masquage est activé, la plaque y porte le logo ou le nom du garage. Aucune note ni identifiant du compte. Jamais utilisées pour l’entraînement.',
     location: 'France. Ses prestataires peuvent traiter les photos hors de l’Union européenne.',
     transfer:
       'Garanties appropriées prévues par le RGPD pour les prestataires hors de l’Union européenne.',
