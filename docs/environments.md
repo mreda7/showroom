@@ -317,7 +317,8 @@ application, comma-separated, as the redirect URLs of step 1: the return URLs of
    event whose mode is not `STRIPE_MODE`.
 
 No `VITE_*` variable is needed. Never set `PAYMENT_PROVIDER` on a hosted project: it is for the local
-stack only, where Checkout answers with a simulated session that returns to the application.
+stack only, where Checkout answers with a simulated session that returns to the application. With
+`STRIPE_MODE` set, the simulated provider is refused (`503 payments_unavailable`).
 
 ## Migrations
 

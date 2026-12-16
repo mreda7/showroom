@@ -143,6 +143,21 @@ test('a Discovery Pack already bought is not offered', async () => {
   expect(card('Pro')).toBeVisible()
 })
 
+test('a plan without a Price is shown unavailable, without amounts, beside the other offers', async () => {
+  const unpriced = { credits: null, interval: null, amountExclVat: null, amountInclVat: null }
+  server.answerOffers(offerList({ pro: { ...unpriced, available: false } }))
+  await openOffers()
+
+  const pro = card('Pro')
+  expect(pro).not.toHaveTextContent('packs')
+  expect(pro).not.toHaveTextContent('HT')
+  expect(pro).not.toHaveTextContent('TTC')
+  expect(within(pro).getByRole('button')).toBeDisabled()
+  expect(card('Starter')).toHaveTextContent(`${euros(4321)} HT`)
+  expect(choose()).toBeEnabled()
+  expect(reportError).not.toHaveBeenCalled()
+})
+
 test('the terms of sale are linked below the offers', async () => {
   await openOffers()
 

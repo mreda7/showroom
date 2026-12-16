@@ -34,8 +34,11 @@ export interface FoundSession {
 
 /** Every method throws when the provider fails or answers outside the contract. */
 export interface Payments {
-  /** The checked price of the offer. */
-  price(offer: Offer): Promise<CatalogueEntry>
+  /**
+   * The checked price of the offer, or null when the catalogue does not sell it: no Price of the offer,
+   * or a plan whose Price is not monthly.
+   */
+  price(offer: Offer): Promise<CatalogueEntry | null>
   createCustomer(userId: string): Promise<string>
   createSession(request: SessionRequest): Promise<Session>
   findSession(id: string): Promise<FoundSession>
@@ -103,15 +106,18 @@ export function checkPrice(offer: Offer, price: StripePrice | undefined): Catalo
   return { price: price.id, credits }
 }
 
+/** Whether a plan's Price bills every month: the only period that the plans sell. */
+export const isMonthly = (price: StripePrice) => price.recurring?.interval === 'month'
+
 export function createPayments(api: StripeApi): Payments {
   return {
     async price(offer) {
       const prices = await api.listPrices([offer])
-      const entry = checkPrice(
-        offer,
-        prices.find(({ lookup_key }) => lookup_key === offer),
-      )
+      const price = prices.find(({ lookup_key }) => lookup_key === offer)
+      if (!price) return null
+      const entry = checkPrice(offer, price)
       if (!entry) throw new Error('invalid_price')
+      if (offer !== 'discovery' && !isMonthly(price)) return null
       return entry
     },
     createCustomer: (userId) => api.createCustomer(userId),
@@ -170,6 +176,7 @@ const SIMULATED_PRICES: StripePrice[] = [
   lookup_key: lookupKey as string,
   unit_amount: amount as number,
   metadata: { credits: credits as string },
+  recurring: type === 'recurring' ? { interval: 'month' } : null,
 }))
 
 /** No network: the local stack and the tests. */
@@ -199,14 +206,15 @@ export const simulatedStripe: StripeApi = {
 
 /**
  * The Stripe client of the environment, `simulated`, or null when payments are not configured.
- * `PAYMENT_PROVIDER=simulated` is set on the local stack only. Otherwise, `STRIPE_SECRET_KEY` must be in
+ * `PAYMENT_PROVIDER=simulated` is set on the local stack only, without `STRIPE_MODE`: a hosted project
+ * has `STRIPE_MODE`, so it can never run simulated. Otherwise, `STRIPE_SECRET_KEY` must be in
  * the mode of `STRIPE_MODE`, so that a test key never serves production, nor a live key a preview.
  */
 function chooseStripe(
   get: (name: string) => string | undefined,
 ): StripeClient | 'simulated' | null {
   const provider = get('PAYMENT_PROVIDER')
-  if (provider === 'simulated') return 'simulated'
+  if (provider === 'simulated') return get('STRIPE_MODE') ? null : 'simulated'
   if (provider) return null
   const key = get('STRIPE_SECRET_KEY')
   const mode = get('STRIPE_MODE')

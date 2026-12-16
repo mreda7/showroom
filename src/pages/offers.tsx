@@ -42,16 +42,18 @@ function OfferCard({ offer, isOpening, onChoose }: OfferCardProps) {
         <h2 id={headingId} className="text-xl">
           {name}
         </h2>
-        <p className="text-sm font-bold">{offer.credits} packs</p>
+        {offer.credits !== null && <p className="text-sm font-bold">{offer.credits} packs</p>}
       </div>
-      <div>
-        <p className="text-2xl font-bold">
-          {formatAmount(offer.amountExclVat)} HT{period}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {formatAmount(offer.amountInclVat)} TTC{period}
-        </p>
-      </div>
+      {offer.amountExclVat !== null && offer.amountInclVat !== null && (
+        <div>
+          <p className="text-2xl font-bold">
+            {formatAmount(offer.amountExclVat)} HT{period}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {formatAmount(offer.amountInclVat)} TTC{period}
+          </p>
+        </div>
+      )}
       {isPack && (
         <p className="text-sm text-muted-foreground">Sans expiration · 6 photos par pack</p>
       )}
