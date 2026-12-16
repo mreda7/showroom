@@ -25,9 +25,14 @@ const CHOOSE = 'Choisir le Pack Découverte'
 const UNEXPECTED = 'Une erreur est survenue. Réessayez.'
 const TERMS = 'En choisissant une offre, vous acceptez les conditions de vente.'
 
-/** The amounts as the page shows them; those of `OFFER_ROWS` are fictitious. */
+/**
+ * The amounts as the page shows them; those of `OFFER_ROWS` are fictitious. `toHaveTextContent`
+ * collapses the no-break spaces of `Intl` into spaces, so the expected text does too.
+ */
 const euros = (cents: number) =>
-  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100)
+  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
+    .format(cents / 100)
+    .replace(/\s/g, ' ')
 
 let server: ReturnType<typeof startAuthServer>
 let assign: ReturnType<typeof vi.fn>
