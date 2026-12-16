@@ -299,6 +299,23 @@ application, comma-separated, as the redirect URLs of step 1: the return URLs of
      APP_ORIGINS=<origins>
    ```
 
+4. In Stripe, in the same mode, add a webhook endpoint with the address
+   `https://<project ref>.supabase.co/functions/v1/stripe-webhook` and these 4 events:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` and `checkout.session.expired`. Copy its signing secret
+   (`whsec_…`) into the secret `STRIPE_WEBHOOK_SECRET`, as the key of step 3:
+
+   ```bash
+   read -rs STRIPE_WEBHOOK_SECRET && export STRIPE_WEBHOOK_SECRET
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'STRIPE_WEBHOOK_SECRET=%s\n' "$STRIPE_WEBHOOK_SECRET")
+   unset STRIPE_WEBHOOK_SECRET
+   ```
+
+   The function `stripe-webhook` grants the credits of a paid session. Until the secret is set, it
+   answers `503 webhook_unavailable`, and Stripe delivers the events again later (for up to 3 days in live mode). It ignores an
+   event whose mode is not `STRIPE_MODE`.
+
 No `VITE_*` variable is needed. Never set `PAYMENT_PROVIDER` on a hosted project: it is for the local
 stack only, where Checkout answers with a simulated session that returns to the application.
 
