@@ -194,6 +194,9 @@ export const outputBatchSigns: { paths: string[]; expiresIn: unknown }[] = []
 /** The paths of `showroom-outputs` that the browser fetched through a signed URL, in order. */
 export const outputFetches: string[] = []
 
+/** The paths of every Edge Function or `rpc` call of the browser, in order. */
+export const serverCalls: string[] = []
+
 /** The bytes that Storage gives for an object of `showroom-outputs`. */
 export const outputBytes = (path: string) => new TextEncoder().encode(`photo ${path}`)
 
@@ -214,6 +217,7 @@ export function startAuthServer() {
   outputSignRequests.length = 0
   outputFetches.length = 0
   outputBatchSigns.length = 0
+  serverCalls.length = 0
   let outputBatchAnswer: Answer | undefined
   const outputSignAnswers: Answer[] = []
   const failedOutputFetches = new Map<string, Answer>()
@@ -244,6 +248,7 @@ export function startAuthServer() {
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input)
     const path = url.pathname.replace('/auth/v1', '')
+    if (/^\/(functions\/v1|rest\/v1\/rpc)\//.test(path)) serverCalls.push(path)
     if (path === '/settings') {
       // The gateway of Supabase refuses a request without the public key.
       const hasKey = new Headers(init?.headers).has('apikey')

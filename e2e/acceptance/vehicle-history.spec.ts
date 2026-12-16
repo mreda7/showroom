@@ -51,7 +51,7 @@ test.describe('the history of the vehicles', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a dealer finds past vehicles, newest first, and reopens them without using a credit', async ({
+  test('a dealer finds past vehicles, newest first, and reopens them without using a credit', async ({
     accounts,
     browser,
     page,
