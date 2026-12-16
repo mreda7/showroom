@@ -57,6 +57,22 @@ test.each([
   expect(await requestDemo(supabase, PHOTO, 'clean_outdoor')).toEqual({ result: 'failed' })
 })
 
+test('a preview signed with the internal host of the local stack is read from the project address', async () => {
+  const path = '/storage/v1/object/sign/demo/attempt.jpg?token=demo-token'
+  server.answerDemo({ status: 200, body: { previewUrl: `http://kong:8000${path}` } })
+
+  expect(await requestDemo(supabase, PHOTO, 'clean_outdoor')).toEqual({
+    result: 'preview',
+    url: `https://project.example.test${path}`,
+  })
+})
+
+test('a URL outside the signed objects of Storage is a failure', async () => {
+  server.answerDemo({ status: 200, body: { previewUrl: 'https://elsewhere.example.test/a.jpg' } })
+
+  expect(await requestDemo(supabase, PHOTO, 'clean_outdoor')).toEqual({ result: 'failed' })
+})
+
 test('the client gives up after 150 s', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   server.answerDemo('pending')
