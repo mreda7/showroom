@@ -55,12 +55,15 @@ export async function simulatedPlans(): Promise<Record<Plan, PlanPrice>> {
 
 /**
  * A payments port whose subscriptions are what Stripe holds now (`stripe`), whatever the event says,
- * as `GET /v1/subscriptions/{id}` answers. `delay` slows down one read, to order two deliveries.
+ * as `GET /v1/subscriptions/{id}` answers. `delay` slows down one read, to order two deliveries. A
+ * cancellation (`DELETE /v1/subscriptions/{id}`) is recorded in `cancels`, and makes it `canceled`.
  */
 export function fakePayments(plans: Record<Plan, PlanPrice>) {
   const stripe = new Map<string, object>()
   const reads: string[] = []
+  const cancels: string[] = []
   let delays: number[] = []
+  let cancelFails = false
   const payments: SubscriptionPayments = {
     async plans() {
       return [plans.starter, plans.pro]
@@ -73,11 +76,25 @@ export function fakePayments(plans: Record<Plan, PlanPrice>) {
       if (!current) throw new Error('stripe_status_404')
       return structuredClone(current)
     },
+    async cancelSubscription(id) {
+      cancels.push(id)
+      if (cancelFails) throw new Error('stripe_status_500')
+      const current = stripe.get(id)
+      if (!current) throw new Error('stripe_status_404')
+      const canceled = { ...current, status: 'canceled', cancel_at_period_end: false }
+      stripe.set(id, canceled)
+      return structuredClone(canceled)
+    },
   }
   return {
     payments,
     stripe,
     reads,
+    cancels,
+    /** Whether the next cancellations fail at the port. */
+    failCancels: (value: boolean) => {
+      cancelFails = value
+    },
     /** The next reads wait these milliseconds, in order. */
     delayReads: (...values: number[]) => {
       delays = values
@@ -119,6 +136,11 @@ export function billingStore(admin: SupabaseClient): BillingStore {
       })
       if (error?.message === 'invalid_argument') throw new WrongOwner()
       if (error) throw error
+    },
+    async newerDuplicate(owner) {
+      const { data, error } = await admin.rpc('newer_duplicate_subscription', { owner })
+      if (error) throw error
+      return (data as string | null) ?? null
     },
   }
 }
