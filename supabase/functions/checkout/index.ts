@@ -11,7 +11,12 @@ const admin = createClient(
   { auth: { persistSession: false, autoRefreshToken: false } },
 )
 
-const REFUSALS: readonly string[] = ['already_bought', 'checkout_busy', 'rate_limited']
+const REFUSALS: readonly string[] = [
+  'already_bought',
+  'already_subscribed',
+  'checkout_busy',
+  'rate_limited',
+]
 
 interface ReservationRow {
   id: string

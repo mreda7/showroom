@@ -5,14 +5,17 @@ export const OFFER_IDS = ['discovery', 'starter', 'pro'] as const
 
 export type OfferId = (typeof OFFER_IDS)[number]
 
-/** An offer as the function `offers` gives it. The amounts are in cents, read from Stripe. */
+/**
+ * An offer as the function `offers` gives it. The amounts are in cents, read from Stripe. Credits and
+ * amounts are null only for an unavailable plan that has no Price in the catalogue.
+ */
 export interface Offer {
   id: OfferId
   kind: 'pack' | 'subscription'
-  credits: number
+  credits: number | null
   interval: 'month' | 'year' | null
-  amountExclVat: number
-  amountInclVat: number
+  amountExclVat: number | null
+  amountInclVat: number | null
   available: boolean
 }
 
@@ -26,15 +29,17 @@ function parseOffer(value: unknown): Offer | null {
   if (!OFFER_IDS.includes(id as OfferId)) return null
   if (kind !== 'pack' && kind !== 'subscription') return null
   if (interval !== null && interval !== 'month' && interval !== 'year') return null
-  if (!isAmount(credits) || !isAmount(amountExclVat) || !isAmount(amountInclVat)) return null
   if (row.currency !== 'eur' || typeof available !== 'boolean') return null
+  const isUnpriced = credits === null && amountExclVat === null && amountInclVat === null
+  const isPriced = isAmount(credits) && isAmount(amountExclVat) && isAmount(amountInclVat)
+  if (!isPriced && !(isUnpriced && interval === null && !available)) return null
   return {
     id: id as OfferId,
     kind,
-    credits,
+    credits: credits as number | null,
     interval,
-    amountExclVat,
-    amountInclVat,
+    amountExclVat: amountExclVat as number | null,
+    amountInclVat: amountInclVat as number | null,
     available,
   }
 }

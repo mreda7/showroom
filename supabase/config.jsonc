@@ -71,14 +71,22 @@
     "delete-account": { "verify_jwt": true },
     "checkout": { "verify_jwt": true },
     "offers": { "verify_jwt": true },
+    "billing-portal": { "verify_jwt": true },
     // Stripe sends no Supabase key: the function checks its signature, `Stripe-Signature`.
     "stripe-webhook": { "verify_jwt": false },
     // pg_cron sends no Supabase key: the function checks its own secret, `X-Cleanup-Secret`. It cleans
-    // raw-uploads and showroom-outputs: the name stays, as the Vault entries of the hosted projects.
+    // raw-uploads, showroom-outputs and demo: the name stays, as the Vault entries of the hosted projects.
     "raw-uploads-cleanup": { "verify_jwt": false },
     // pg_net sends no Supabase key: the function checks its own secret, `Authorization: Bearer`.
     // The font of the plates is read from disk, so the deploy bundles it.
     "vehicle-pack-task": {
+      "verify_jwt": false,
+      "static_files": ["./functions/_shared/fonts/*.ttf"],
+    },
+    // Anonymous by design: the function limits by IP. Publishable keys are not JWTs, so the gateway
+    // could not check them (https://supabase.com/docs/guides/api/api-keys, not re-checked when written,
+    // 2026-12-16). The font of the watermark is read from disk.
+    "demo-preview": {
       "verify_jwt": false,
       "static_files": ["./functions/_shared/fonts/*.ttf"],
     },
@@ -99,11 +107,16 @@
       "IMAGE_PROVIDER": "simulated",
       "RAW_UPLOADS_CLEANUP_SECRET": "local-only-raw-uploads-cleanup",
       "VEHICLE_PACK_TASK_SECRET": "local-only-vehicle-pack-task",
-      // No Stripe key: Checkout answers with a simulated session that returns to the app.
+      "DEMO_IP_SECRET": "local-only-demo-ip-secret-never-on-a-hosted-project",
+      // A local test value, not the cap of any hosted project.
+      "DEMO_DAILY_CAP": "100000",
+      // The tests send the client IP in X-Demo-Test-Ip. Never set on a hosted project.
+      "DEMO_TRUST_TEST_IP": "true",
+      // No Stripe key: Checkout answers with a simulated session that returns to the app. No
+      // `STRIPE_MODE` either: with it, the payments refuse the simulated provider. Events are in test mode.
       "PAYMENT_PROVIDER": "simulated",
       // The end-to-end tests sign their Stripe events with this local-only, public value.
       "STRIPE_WEBHOOK_SECRET": "local-only-stripe-webhook", // gitleaks:allow
-      "STRIPE_MODE": "test",
       // The origins that the return URLs of Checkout may use: the end-to-end tests, then `pnpm dev`.
       "APP_ORIGINS": "http://127.0.0.1:4173,http://localhost:5173",
     },

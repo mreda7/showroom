@@ -84,6 +84,7 @@ const APP_WORDS = new Set([
   'confidentialite',
   'confirmation',
   'connexion',
+  'essai',
   'garage',
   'garages',
   'inscription',

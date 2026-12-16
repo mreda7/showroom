@@ -1,9 +1,11 @@
 // Supabase Edge Function: a signed-in user deletes their account and its files. See delete.ts.
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 
-import { handleDeleteAccount, type Store, type StoredFile } from './delete.ts'
+import { chooseCustomerPayments } from '../_shared/payments.ts'
+import { handleDeleteAccount, type AccountBilling, type Store, type StoredFile } from './delete.ts'
 
-// The service role ignores RLS: it lists and removes the files, and deletes the auth user.
+// The service role ignores RLS: it reads the billing rows, lists and removes the files, and deletes the
+// auth user.
 const admin = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -42,4 +44,29 @@ const store: Store = {
   },
 }
 
-Deno.serve((request) => handleDeleteAccount(request, store))
+const billingStore: AccountBilling['store'] = {
+  async billingOf(userId) {
+    const profile = await admin
+      .from('garage_profiles')
+      .select('stripe_customer_id')
+      .eq('user_id', userId)
+      .maybeSingle<{ stripe_customer_id: string | null }>()
+    if (profile.error) throw profile.error
+    const sessions = await admin
+      .from('checkout_sessions')
+      .select('stripe_session_id')
+      .eq('user_id', userId)
+      .eq('status', 'open')
+      .returns<{ stripe_session_id: string }[]>()
+    if (sessions.error) throw sessions.error
+    return {
+      customer: profile.data?.stripe_customer_id ?? null,
+      openSessions: sessions.data.map(({ stripe_session_id: id }) => id),
+    }
+  },
+}
+
+Deno.serve((request) => {
+  const payments = chooseCustomerPayments((name) => Deno.env.get(name))
+  return handleDeleteAccount(request, store, { store: billingStore, payments })
+})

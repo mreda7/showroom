@@ -121,6 +121,32 @@ test('the privacy notice gives the retention of the credits and of the trial cla
   )
 })
 
+test('the privacy notice describes the demo without an account', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  const main = screen.getByRole('main')
+  expect(main).toHaveTextContent(/essai.*photo.*OpenAI.*Photoroom/i)
+  const section = screen.getByRole('heading', { name: 'Durée de conservation' }).closest('section')
+  if (!section) throw new Error('The retention section is missing')
+  const items = within(section)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+  expect(items).toContainEqual(expect.stringMatching(/empreinte.*adresse IP.*essai.*24 heures/i))
+  expect(items).toContainEqual(expect.stringMatching(/photo.*aperçu.*essai.*24 heures/i))
+  const purposes = screen
+    .getByRole('heading', { name: 'Pourquoi, et sur quelle base' })
+    .closest('section')
+  expect(purposes).toHaveTextContent(/un essai gratuit par connexion.*intérêt légitime/i)
+
+  const list = screen.getByRole('list', { name: 'Sous-traitants' })
+  for (const name of ['OpenAI', 'Photoroom']) {
+    const item = within(list).getByRole('heading', { name }).closest('li')
+    expect(item).toHaveTextContent(/photo de l’essai/i)
+  }
+})
+
 test('the legal notice identifies a company', async () => {
   published.publisher = COMPANY
   open('/mentions-legales')
@@ -230,6 +256,18 @@ test('the terms of sale give each condition of the offers', async () => {
   }
   expect(textOf(/responsabilité/i)).toMatch(/dommages directs.*faute lourde/is)
   expect(textOf(/droit applicable/i)).toMatch(/droit français/i)
+})
+
+test('the terms of sale say a subscription renews each month and ends with its period', async () => {
+  published.publisher = COMPANY
+  open('/conditions-de-vente')
+  await findTitle('Conditions de vente')
+
+  const subscriptions = textOf(/abonnements/i)
+  expect(subscriptions).toMatch(/renouvel\S* chaque mois/i)
+  expect(subscriptions).toMatch(/résili.*fin de la période/is)
+  // The number of the heading aside, no amount and no count of packs.
+  expect(subscriptions.replace(/^\d+\./, '')).not.toMatch(/€|\d/)
 })
 
 test('the terms of sale show no price: only the legal recovery indemnity is an amount', async () => {

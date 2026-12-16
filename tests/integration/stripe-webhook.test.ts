@@ -53,6 +53,15 @@ const store: Store = {
     if (error) throw error
     return data?.user_id ?? null
   },
+  async offerOf(sessionId) {
+    const { data, error } = await actors.admin
+      .from('checkout_sessions')
+      .select('offer')
+      .eq('stripe_session_id', sessionId)
+      .maybeSingle<{ offer: 'discovery' | 'starter' | 'pro' }>()
+    if (error) throw error
+    return data?.offer ?? null
+  },
   async grant(sessionId) {
     const { error } = await actors.admin.rpc('grant_checkout', { session: sessionId })
     if (error?.message === 'unknown_session') throw new UnknownSession()
@@ -73,6 +82,7 @@ function spyStore() {
   const calls: string[] = []
   const spied: Store = {
     ownerOf: (id) => (calls.push('ownerOf'), store.ownerOf(id)),
+    offerOf: (id) => (calls.push('offerOf'), store.offerOf(id)),
     grant: (id) => (calls.push('grant'), store.grant(id)),
     close: (id, status) => (calls.push('close'), store.close(id, status)),
   }

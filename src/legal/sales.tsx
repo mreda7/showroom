@@ -63,7 +63,10 @@ export function Sales({ publisher }: { publisher: Publisher }) {
       </Section>
       <Section title="5. Utilisation des packs">
         <ul>
-          <li>Les packs achetés n’expirent jamais, tant que le compte existe.</li>
+          <li>
+            Les packs achetés à l’unité n’expirent jamais, tant que le compte existe. Les packs d’un
+            abonnement expirent à la fin de la période payée.
+          </li>
           <li>Un pack couvre un véhicule, avec 6 photos au plus.</li>
           <li>
             Un pack est utilisé quand le Pack Véhicule est généré. Un pack non utilisé n’est pas
@@ -71,7 +74,20 @@ export function Sales({ publisher }: { publisher: Publisher }) {
           </li>
         </ul>
       </Section>
-      <Section title="6. Livraison et rétractation">
+      <Section title="6. Abonnements">
+        <p>
+          Un abonnement est renouvelé chaque mois, à la même date, tant qu’il n’est pas résilié. Les
+          packs de la formule sont ajoutés au compte à chaque paiement, et ne sont pas reportés sur
+          la période suivante. Si un paiement échoue, aucun pack n’est ajouté.
+        </p>
+        <p>
+          Vous gérez votre carte, vos factures et la résiliation depuis le portail de paiement de
+          Stripe, ouvert depuis votre compte. La résiliation prend effet à la fin de la période en
+          cours : la formule et ses packs restent utilisables jusqu’à cette date. Un seul abonnement
+          est possible par compte.
+        </p>
+      </Section>
+      <Section title="7. Livraison et rétractation">
         <p>
           Les packs sont ajoutés au compte dès que Stripe confirme le paiement : la livraison est
           immédiate.
@@ -81,7 +97,7 @@ export function Sales({ publisher }: { publisher: Publisher }) {
           loi réserve aux consommateurs.
         </p>
       </Section>
-      <Section title="7. Mentions entre professionnels">
+      <Section title="8. Mentions entre professionnels">
         <ul>
           <li>
             Ces conditions sont le socle de la négociation commerciale. Elles précisent les
@@ -101,7 +117,7 @@ export function Sales({ publisher }: { publisher: Publisher }) {
           </li>
         </ul>
       </Section>
-      <Section title="8. Responsabilité">
+      <Section title="9. Responsabilité">
         <p>
           La responsabilité de l’éditeur est celle prévue à l’article 7 des conditions d’utilisation
           : chaque partie répond des dommages directs et prévisibles causés par ses manquements,
@@ -111,7 +127,7 @@ export function Sales({ publisher }: { publisher: Publisher }) {
           Pour une question ou une réclamation sur un achat : <EmailLink email={publisher.email} />.
         </p>
       </Section>
-      <Section title="9. Droit applicable">
+      <Section title="10. Droit applicable">
         <p>
           Le droit français s’applique. En cas de désaccord, les parties cherchent d’abord une
           solution amiable. À défaut, les tribunaux français compétents selon la loi sont saisis.
