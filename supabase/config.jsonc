@@ -66,17 +66,20 @@
     "garage-logo": { "verify_jwt": true },
     "raw-upload": { "verify_jwt": true },
     "prefill-vehicle": { "verify_jwt": true },
+    "generate-vehicle-pack": { "verify_jwt": true },
     // pg_cron sends no Supabase key: the function checks its own secret, `X-Cleanup-Secret`.
     "raw-uploads-cleanup": { "verify_jwt": false },
   },
 
   // Secrets of the local Edge Functions only: hosted projects never read this file
   // (https://supabase.com/docs/guides/local-development/cli/config#edge_runtime.secrets, 2026-12-15).
-  // The pre-fill answers "Peugeot 308" without network or key. The cleanup secret is a local-only,
-  // public value: hosted projects get their own (docs/environments.md).
+  // The pre-fill answers "Peugeot 308" without network or key, and the generation needs no Photoroom
+  // key. The cleanup secret is a local-only, public value: hosted projects get their own
+  // (docs/environments.md).
   "edge_runtime": {
     "secrets": {
       "VISION_PROVIDER": "simulated",
+      "IMAGE_PROVIDER": "simulated",
       "RAW_UPLOADS_CLEANUP_SECRET": "local-only-raw-uploads-cleanup",
     },
   },
