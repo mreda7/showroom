@@ -119,6 +119,32 @@ test('the privacy notice gives the retention of the credits and of the trial cla
   )
 })
 
+test('the privacy notice describes the demo without an account', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  const main = screen.getByRole('main')
+  expect(main).toHaveTextContent(/essai.*photo.*OpenAI.*Photoroom/i)
+  const section = screen.getByRole('heading', { name: 'Durée de conservation' }).closest('section')
+  if (!section) throw new Error('The retention section is missing')
+  const items = within(section)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+  expect(items).toContainEqual(expect.stringMatching(/empreinte.*adresse IP.*essai.*24 heures/i))
+  expect(items).toContainEqual(expect.stringMatching(/photo.*aperçu.*essai.*24 heures/i))
+  const purposes = screen
+    .getByRole('heading', { name: 'Pourquoi, et sur quelle base' })
+    .closest('section')
+  expect(purposes).toHaveTextContent(/un essai gratuit par connexion.*intérêt légitime/i)
+
+  const list = screen.getByRole('list', { name: 'Sous-traitants' })
+  for (const name of ['OpenAI', 'Photoroom']) {
+    const item = within(list).getByRole('heading', { name }).closest('li')
+    expect(item).toHaveTextContent(/photo de l’essai/i)
+  }
+})
+
 test('the legal notice identifies a company', async () => {
   published.publisher = COMPANY
   open('/mentions-legales')

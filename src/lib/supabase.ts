@@ -5,7 +5,9 @@ function required(name: string, value: string | undefined): string {
   return value
 }
 
-const url = required('VITE_SUPABASE_URL', import.meta.env.VITE_SUPABASE_URL)
+/** The address of the project, as the browser reaches it. */
+export const supabaseUrl = required('VITE_SUPABASE_URL', import.meta.env.VITE_SUPABASE_URL)
+const url = supabaseUrl
 const key = required('VITE_SUPABASE_PUBLISHABLE_KEY', import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
 
 /** Where the browser keeps the session. The same name as the default one of the client. */
