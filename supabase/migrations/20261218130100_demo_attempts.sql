@@ -21,7 +21,13 @@ grant select, insert, update, delete on public.demo_attempts to service_role;
 
 -- The demo files, `<attempt id>.jpg`. No policy: only the service role reads and writes them.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('demo', 'demo', false, 1048576, array['image/jpeg']);
+values ('demo', 'demo', false, 1048576, array['image/jpeg'])
+-- A reset of a hosted database keeps the rows of storage.buckets: replayed, this insert updates the bucket.
+on conflict (id) do update set
+  name = excluded.name,
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 -- Reserves one attempt of an IP, or raises a machine code: demo_used, demo_in_progress, demo_limit,
 -- daily_cap_reached. One global lock keeps the per-IP rules and the cap exact under parallel calls; the

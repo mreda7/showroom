@@ -122,7 +122,13 @@ $$;
 -- The outputs, at `<user id>/<vehicle id>/<position>.jpg`. Only the service role writes them. The
 -- client reads them once the vehicle is completed: nothing of an unfinished or failed pack.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('showroom-outputs', 'showroom-outputs', false, 10485760, array['image/jpeg']);
+values ('showroom-outputs', 'showroom-outputs', false, 10485760, array['image/jpeg'])
+-- A reset of a hosted database keeps the rows of storage.buckets: replayed, this insert updates the bucket.
+on conflict (id) do update set
+  name = excluded.name,
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 create policy "users read the outputs of their completed vehicles" on storage.objects
   for select to authenticated

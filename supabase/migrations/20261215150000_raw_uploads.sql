@@ -1,7 +1,13 @@
 -- The photos of a vehicle before its generation, at `<user id>/<draft id>/<photo id>`. Only the function
 -- raw-upload writes them, after it checked the real type, the size and the metadata of the bytes.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('raw-uploads', 'raw-uploads', false, 2097152, array['image/jpeg', 'image/png', 'image/webp']);
+values ('raw-uploads', 'raw-uploads', false, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+-- A reset of a hosted database keeps the rows of storage.buckets: replayed, this insert updates the bucket.
+on conflict (id) do update set
+  name = excluded.name,
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 -- The first folder is the owner. The client reads and deletes its photos; no insert or update policy.
 create policy "users read their raw uploads" on storage.objects

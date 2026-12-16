@@ -1,7 +1,13 @@
 -- The logos of the garages. Only the function garage-logo writes them, after it checked the real type of
 -- the bytes: Storage only checks the declared type. The client reads its own logo through signed URLs.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('garage-logos', 'garage-logos', false, 2097152, array['image/png', 'image/jpeg']);
+values ('garage-logos', 'garage-logos', false, 2097152, array['image/png', 'image/jpeg'])
+-- A reset of a hosted database keeps the rows of storage.buckets: replayed, this insert updates the bucket.
+on conflict (id) do update set
+  name = excluded.name,
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 -- The first folder is the owner. No insert, update or delete policy: the client never writes.
 create policy "users read their garage logo" on storage.objects
