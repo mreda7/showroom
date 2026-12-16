@@ -158,7 +158,7 @@ async function invoke(
   const { data, error } = await client.functions.invoke<unknown>(FUNCTION, {
     method,
     headers,
-    ...(method === 'POST' ? { body: new Blob([bytes as BlobPart]) } : {}),
+    ...(method === 'POST' ? { body: new Blob([new Uint8Array(bytes)]) } : {}),
   })
   if (!error) return { status: 200, body: data }
   if (error instanceof FunctionsHttpError) {
@@ -259,7 +259,7 @@ describe('the handler, with a fake generation', () => {
     return new Request('https://functions.example.test/demo-preview', {
       method,
       headers: demoHeaders(ip, extra),
-      ...(body && method === 'POST' ? { body: body as BodyInit } : {}),
+      ...(body && method === 'POST' ? { body: new Uint8Array(body) } : {}),
     })
   }
 
@@ -433,7 +433,7 @@ describe('the handler, with a fake generation', () => {
       const req = new Request('https://functions.example.test/demo-preview', {
         method: 'POST',
         headers: { 'Content-Type': 'image/jpeg', 'X-Demo-Decor': 'bright_studio' },
-        body: jpeg() as BodyInit,
+        body: new Uint8Array(jpeg()),
       })
 
       const response = await run(req, { store })
