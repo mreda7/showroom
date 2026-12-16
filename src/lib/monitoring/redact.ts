@@ -92,6 +92,7 @@ const APP_WORDS = new Set([
   'nom-du-garage',
   'nouveau',
   'nouveau-mot-de-passe',
+  'offres',
   'photos',
   'vehicules',
   'verifier-email',
