@@ -74,7 +74,8 @@ async function seedVehicle(
     [user.id, key],
   )
   await db.query(
-    `insert into public.vehicle_pack_tasks (vehicle_id, kind) values ($1, 'listing')`,
+    `insert into public.vehicle_pack_tasks (vehicle_id, kind) values ($1, 'listing')
+    on conflict do nothing`,
     [id],
   )
   return { id, key, originals, outputs }
