@@ -1,10 +1,11 @@
 import { Camera, FileText, Sparkles, type LucideIcon } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { LegalLinks } from '@/components/legal-links'
 import { PublicPage } from '@/components/public-page'
 import { TextLink } from '@/components/text-link'
 import { Button } from '@/components/ui/button'
+import { withCampaign } from '@/lib/campaign'
 
 const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Camera, title: 'Photographiez', text: '1 à 6 photos, directement sur le parc.' },
@@ -14,6 +15,7 @@ const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
 
 /** `notice`: a message about what just happened, such as a deleted account. */
 export function WelcomePage({ notice }: { notice?: string }) {
+  const { search } = useLocation()
   return (
     <PublicPage
       title="Du parking au showroom en 2 minutes."
@@ -48,9 +50,9 @@ export function WelcomePage({ notice }: { notice?: string }) {
       </ul>
       <div className="mt-auto">
         <Button asChild glow>
-          <Link to="/inscription">Commencer</Link>
+          <Link to={withCampaign('/inscription', search)}>Commencer</Link>
         </Button>
-        <TextLink to="/connexion">Déjà inscrit ? Se connecter</TextLink>
+        <TextLink to={withCampaign('/connexion', search)}>Déjà inscrit ? Se connecter</TextLink>
         <LegalLinks />
       </div>
     </PublicPage>

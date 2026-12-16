@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useLocation } from 'react-router'
 
 import { RequestButton } from '@/components/request-button'
 import { GOOGLE_FAILED, leaveForGoogle } from '@/lib/google'
@@ -18,6 +19,7 @@ interface GoogleButtonProps {
 /** Shows nothing while the Google provider of the project is off. */
 export function GoogleButton({ page, leaving, onLeaving, onError, disabled }: GoogleButtonProps) {
   const { isGoogleOffered } = usePublicContext()
+  const { search } = useLocation()
 
   useEffect(() => {
     // The browser may show again the page that it left, as it was.
@@ -33,7 +35,7 @@ export function GoogleButton({ page, leaving, onLeaving, onError, disabled }: Go
   async function leave() {
     onError()
     onLeaving(true)
-    if (await leaveForGoogle(supabase, page)) return
+    if (await leaveForGoogle(supabase, page, search)) return
     onLeaving(false)
     onError(GOOGLE_FAILED)
   }

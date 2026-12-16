@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { explain } from '@/lib/account-messages'
+import { withCampaign } from '@/lib/campaign'
 
 export const GOOGLE_FAILED = 'La connexion avec Google a échoué. Réessayez.'
 
@@ -15,15 +16,19 @@ export async function offersGoogle(readSettings: () => Promise<Response>): Promi
   }
 }
 
-/** Leaves the application. Google then sends the browser back to `page`. */
+/**
+ * Leaves the application. Google then sends the browser back to `page`, with the campaign of `search`:
+ * the application reads it there.
+ */
 export async function leaveForGoogle(
   client: SupabaseClient,
   page: '/connexion' | '/inscription',
+  search = '',
 ): Promise<boolean> {
   try {
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}${page}` },
+      options: { redirectTo: `${window.location.origin}${withCampaign(page, search)}` },
     })
     return !error
   } catch {
