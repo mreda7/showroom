@@ -122,11 +122,23 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
-      - name: Scan the whole history
+      - name: Scan the history
+        # Without --log-opts, gitleaks scans every branch (git log --all): a false positive on one
+        # branch would fail the pull requests of the others. A pull request scans only its own
+        # commits; a push to main scans the whole history of main.
         # The logs are public: print where a leak is, never its value nor the commit author.
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [ -n "$BASE_SHA" ]; then
+            range="$BASE_SHA..$HEAD_SHA"
+          else
+            range="HEAD"
+          fi
           report="$RUNNER_TEMP/gitleaks.json"
-          if ! "$RUNNER_TEMP/gitleaks" git --redact --no-banner --report-format json --report-path "$report" .; then
+          if ! "$RUNNER_TEMP/gitleaks" git --redact --no-banner --report-format json --report-path "$report" \
+            --log-opts="--full-history --diff-filter=tuxdb $range" .; then
             jq -r '.[] | "\(.RuleID): \(.File):\(.StartLine) in commit \(.Commit)"' "$report"
             exit 1
           fi

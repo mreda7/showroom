@@ -53,6 +53,9 @@ per Playwright version. They build the application for the local stack and serve
 
 - (blocking) No secret in the repository or in the client. A `VITE_*` variable is public; server
   keys live only in Edge Function, CI or hosting secrets.
+- A fake secret in a test (a key, a token, a UUID that the secret scan reports) carries a
+  `gitleaks:allow` comment on its line. Never add it to `.gitleaksignore`: its fingerprints name a
+  commit, which a squash merge replaces.
 - (blocking) No personal data in logs or error reports.
 - (blocking) Every new table ships with row level security (RLS), explicit grants and an isolation
   test.
