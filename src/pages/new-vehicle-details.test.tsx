@@ -7,6 +7,7 @@ import {
   creditRequests,
   credits,
   openSession,
+  packRequests,
   prefillRequests,
   startAuthServer,
   suggestion,
@@ -41,7 +42,6 @@ const DETAILS = '/vehicules/nouveau?etape=details'
 const ANALYSING = 'Analyse de la photo…'
 const SUGGESTED = 'Suggéré, à vérifier'
 const INTRO = 'Tout est facultatif — plus vous en dites, meilleure est l’annonce.'
-const SOON = 'La génération sera bientôt disponible.'
 const NO_CREDIT = 'Vous n’avez plus de pack disponible. Les formules payantes arrivent bientôt.'
 const YEAR_ERROR = `Saisissez une année entre 1900 et ${new Date().getFullYear() + 1}.`
 const MILEAGE_ERROR = 'Saisissez un kilométrage en chiffres, par exemple 68 000.'
@@ -148,24 +148,27 @@ test('every change is saved to the draft', async () => {
   })
 })
 
-test('empty fields are valid: "Générer" says that the generation comes soon', async () => {
+test('empty fields are valid: "Générer" starts the generation', async () => {
   storeDraft()
   await openDetails()
 
   fireEvent.click(generate())
 
-  expect(await screen.findByRole('status')).toHaveTextContent(SOON)
-  for (const [label] of FIELDS) expect(field(label)).not.toHaveAttribute('aria-invalid', 'true')
+  await findTitle('Résultat')
+  expect(packRequests[0]?.body).toMatchObject({
+    makeModel: null,
+    specs: { year: null, mileage: null, fuel_gearbox: null, price: null, notes: null },
+  })
 })
 
-test('all filled and valid, "Générer" says that the generation comes soon', async () => {
+test('all filled and valid, "Générer" starts the generation', async () => {
   storeDraft()
   await openDetails()
   fillAll()
 
   fireEvent.click(generate())
 
-  expect(await screen.findByRole('status')).toHaveTextContent(SOON)
+  await findTitle('Résultat')
 })
 
 test('invalid values are announced, and the first one gets the focus', async () => {
@@ -186,7 +189,7 @@ test('invalid values are announced, and the first one gets the focus', async () 
   expect(field('Kilométrage')).toHaveAccessibleDescription(MILEAGE_ERROR)
   expect(field('Prix')).toHaveAttribute('aria-invalid', 'true')
   expect(field('Prix')).toHaveAccessibleDescription(PRICE_ERROR)
-  expect(screen.queryByText(SOON)).not.toBeInTheDocument()
+  expect(packRequests).toHaveLength(0)
 })
 
 test('only the filled invalid field is an error, and it gets the focus', async () => {
@@ -207,7 +210,7 @@ test('only the filled invalid field is an error, and it gets the focus', async (
   type('Prix', '17 990')
   fireEvent.click(generate())
 
-  expect(await screen.findByText(SOON)).toBeVisible()
+  await findTitle('Résultat')
   expect(field('Prix')).not.toHaveAttribute('aria-invalid', 'true')
 })
 
@@ -271,7 +274,7 @@ test('with an unreadable balance, no notice and "Générer" stays enabled', asyn
   expect(screen.queryByText(NO_CREDIT)).not.toBeInTheDocument()
   expect(generate()).toBeEnabled()
   fireEvent.click(generate())
-  expect(await screen.findByText(SOON)).toBeVisible()
+  await findTitle('Résultat')
 })
 
 test('without an uploaded photo, step 2 is replaced with step 1', async () => {
@@ -424,7 +427,7 @@ test('without an answer after 5 s, the analysis stops silently and the form stay
   fillAll()
   expectAllFilled()
   fireEvent.click(generate())
-  expect(await screen.findByText(SOON)).toBeVisible()
+  await findTitle('Résultat')
   expect(reportError).not.toHaveBeenCalled()
 })
 
