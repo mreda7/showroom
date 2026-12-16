@@ -1,0 +1,149 @@
+// A small Stripe client over `fetch`: form-encoded requests, a pinned API version, and idempotency keys
+// on creations. Only the calls of Checkout are here.
+//
+// Parameter names checked on 2026-12-16 against the API reference:
+// - version and form encoding: https://docs.stripe.com/api/checkout/sessions/create (`Stripe-Version`);
+// - Checkout session: https://docs.stripe.com/api/checkout/sessions/create (`mode`, `customer`,
+//   `line_items[][price|quantity]`, `client_reference_id`, `metadata`, `locale`,
+//   `invoice_creation[enabled]`, `automatic_tax[enabled]`, `billing_address_collection`,
+//   `tax_id_collection[enabled]`, `customer_update[name|address]`, `success_url`, `cancel_url`);
+//   https://docs.stripe.com/api/checkout/sessions/retrieve (`status`, `url`, `expires_at`);
+// - customer: https://docs.stripe.com/api/customers/create (`metadata`);
+// - prices: https://docs.stripe.com/api/prices/list (`lookup_keys[]`, `active`; `type`, `currency`).
+
+const API = 'https://api.stripe.com/v1'
+export const STRIPE_VERSION = '2026-11-18.endive'
+const TIMEOUT_MS = 10_000
+
+export type Offer = 'discovery' | 'starter' | 'pro'
+
+export interface StripePrice {
+  id: string
+  active: boolean
+  currency: string
+  type: 'one_time' | 'recurring'
+  lookup_key: string | null
+  /** In cents. */
+  unit_amount: number | null
+  metadata: Record<string, string>
+}
+
+export interface StripeSession {
+  id: string
+  url: string | null
+  status: 'open' | 'complete' | 'expired' | null
+  /** Seconds since the epoch. */
+  expires_at: number
+}
+
+/** What a Checkout session is made of. Never an amount: the price sets it. */
+export interface SessionInput {
+  offer: Offer
+  price: string
+  customer: string
+  userId: string
+  /** The row of `checkout_sessions`: the idempotency key of the creation. */
+  checkoutId: string
+  /** An origin of `APP_ORIGINS`, for the return URLs. */
+  origin: string
+}
+
+/** The calls that the payments make: Stripe, or the simulation of the local stack. */
+export interface StripeApi {
+  listPrices(lookupKeys: string[]): Promise<StripePrice[]>
+  createCustomer(userId: string): Promise<string>
+  createSession(input: SessionInput): Promise<StripeSession>
+  retrieveSession(id: string): Promise<StripeSession>
+}
+
+type Params = Record<string, string>
+
+/** The page where Stripe sends the user after payment. */
+export const successUrl = (origin: string) => `${origin}/paiement?session_id={CHECKOUT_SESSION_ID}`
+
+/** The form parameters of a Checkout session, read field by field: nothing else passes. */
+export function sessionParams(input: SessionInput): Params {
+  return {
+    mode: 'payment',
+    customer: input.customer,
+    'line_items[0][price]': input.price,
+    'line_items[0][quantity]': '1',
+    client_reference_id: input.userId,
+    'metadata[offer]': input.offer,
+    'metadata[user_id]': input.userId,
+    'metadata[checkout_id]': input.checkoutId,
+    locale: 'fr',
+    'invoice_creation[enabled]': 'true',
+    'automatic_tax[enabled]': 'true',
+    billing_address_collection: 'required',
+    'tax_id_collection[enabled]': 'true',
+    // Stripe needs both with an existing customer: the name and VAT number go on the invoice.
+    'customer_update[name]': 'auto',
+    'customer_update[address]': 'auto',
+    success_url: successUrl(input.origin),
+    cancel_url: `${input.origin}/offres?paiement=annule`,
+  }
+}
+
+/** Throws an `Error` whose message is `stripe_status_<code>`: never the body, which may hold data. */
+export function createStripe(key: string): StripeApi {
+  async function call<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    params: URLSearchParams,
+    idempotencyKey?: string,
+  ): Promise<T> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${key}`,
+      'Stripe-Version': STRIPE_VERSION,
+    }
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
+    const query = method === 'GET' && params.size > 0 ? `?${params}` : ''
+    if (method === 'POST') headers['Content-Type'] = 'application/x-www-form-urlencoded'
+    const response = await fetch(`${API}${path}${query}`, {
+      method,
+      headers,
+      body: method === 'POST' ? params.toString() : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new Error(`stripe_status_${response.status}`)
+    }
+    return (await response.json()) as T
+  }
+
+  return {
+    async listPrices(lookupKeys) {
+      const params = new URLSearchParams({ active: 'true' })
+      for (const lookupKey of lookupKeys) params.append('lookup_keys[]', lookupKey)
+      const { data } = await call<{ data: StripePrice[] }>('GET', '/prices', params)
+      return data
+    },
+    async createCustomer(userId) {
+      const params = new URLSearchParams({ 'metadata[user_id]': userId })
+      const { id } = await call<{ id: string }>('POST', '/customers', params, `customer:${userId}`)
+      return id
+    },
+    async createSession(input) {
+      const params = new URLSearchParams(sessionParams(input))
+      return await call<StripeSession>(
+        'POST',
+        '/checkout/sessions',
+        params,
+        `checkout:${input.checkoutId}`,
+      )
+    },
+    async retrieveSession(id) {
+      const path = `/checkout/sessions/${encodeURIComponent(id)}`
+      return await call<StripeSession>('GET', path, new URLSearchParams())
+    },
+  }
+}
+
+/** The mode of a secret or restricted key, from its prefix. */
+export function keyMode(key: string): 'test' | 'live' | null {
+  if (/^(sk|rk)_test_/.test(key)) return 'test'
+  if (/^(sk|rk)_live_/.test(key)) return 'live'
+  return null
+}
