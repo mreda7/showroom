@@ -202,8 +202,16 @@ model, run `evals/prefill` ([README](../evals/prefill/README.md)).
 ### 9. Cleanup of the vehicle photos
 
 Every hour, the job `raw-uploads-cleanup` of pg_cron calls the function of the same name, which
-deletes the photos of `raw-uploads` that no vehicle uses, 24 hours after their upload. The migrations
-create the job; until the steps below are done, it sends nothing and the photos stay.
+deletes, in two buckets:
+
+- `raw-uploads`: the photos that no vehicle uses, 24 hours after their upload, and the originals of
+  the vehicles whose photos expired (60 days after their generation);
+- `showroom-outputs`: the outputs of the vehicles whose photos expired, of failed vehicles, and of
+  vehicles that no longer exist.
+
+The vehicle, its details and its listing stay. From the expiry, Storage already refuses to read its
+photos. The migrations create the job; until the steps below are done, it sends nothing and the
+photos stay.
 
 1. Generate one secret for each environment, for example with `openssl rand -hex 32`.
 2. Set it as a secret of the Edge Functions of that project, typing it at the prompt:
@@ -224,7 +232,7 @@ local stack only. After the preview database is emptied, check that the two Vaul
 secrets are still there, and add them again if not.
 To check, after minute 17, open **Integrations → Cron → raw-uploads-cleanup**: the last run succeeded,
 and `select status_code, content from net._http_response order by created desc limit 1` shows `200`
-and `{"deleted": n}`.
+and `{"deleted": n}`, the files removed in both buckets.
 
 ### 10. Generation of the vehicle packs
 

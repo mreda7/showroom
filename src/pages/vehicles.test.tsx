@@ -490,7 +490,7 @@ test('the vehicles are read newest first, without their specs or listing', async
     'Véhicule 3',
   ])
   const query = vehicleReads[0]
-  expect(query?.get('select')).toBe('id,title,status,created_at,generated_photos')
+  expect(query?.get('select')).toBe('id,title,status,created_at,generated_photos,photos_expire_at')
   expect(query?.get('order')).toBe('created_at.desc,id.desc')
   expect(query?.get('limit')).toBe('21')
   expect(query?.has('or')).toBe(false)
@@ -540,6 +540,28 @@ test('only completed rows get a thumbnail, all signed at once for 60 seconds', a
   expect(thumbnail(processing)).not.toBeInTheDocument()
   expect(thumbnail(failed)).not.toBeInTheDocument()
   expect(outputBatchSigns).toEqual([{ paths: [first.generated_photos[0]], expiresIn: 60 }])
+})
+
+test('a completed row whose photos expired says "Photos expirées", with the placeholder and no signing', async () => {
+  const [expired, current] = page(2)
+  if (!expired || !current) throw new Error('no rows')
+  server.answerVehicle(
+    vehicleList(
+      { ...expired, photos_expire_at: '2026-01-01T00:00:00+00:00' },
+      { ...current, photos_expire_at: '2099-01-01T00:00:00+00:00' },
+    ),
+  )
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(2))
+  const [expiredRow, currentRow] = rows() as [HTMLElement, HTMLElement]
+  await vi.waitFor(() => expect(thumbnail(currentRow)).toBeInTheDocument())
+  expect(within(expiredRow).getByText('Photos expirées')).toBeVisible()
+  expect(within(expiredRow).queryByText('Terminé')).not.toBeInTheDocument()
+  expect(thumbnail(expiredRow)).not.toBeInTheDocument()
+  expect(expiredRow.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  expect(within(currentRow).getByText('Terminé')).toBeVisible()
+  expect(outputBatchSigns).toEqual([{ paths: [current.generated_photos[0]], expiresIn: 60 }])
 })
 
 test.each([['offline' as const], [failure]])(

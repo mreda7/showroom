@@ -1,13 +1,16 @@
-// Deletes the vehicle photos that no vehicle uses, 24 hours after their upload. The job
-// `raw-uploads-cleanup` of pg_cron calls this function every hour with a secret of its own: it sends no
-// Supabase key. One run deletes at most the 1000 oldest files; a failed run is resumed by the next one.
+// Deletes the vehicle photos that are no longer needed, in two buckets: in raw-uploads, the photos that
+// no vehicle uses 24 hours after their upload and the originals of expired vehicles; in
+// showroom-outputs, the outputs of expired, failed and deleted vehicles. The database lists them. The
+// job `raw-uploads-cleanup` of pg_cron calls this function every hour with a secret of its own: it sends
+// no Supabase key. One run deletes at most the 1000 oldest files of each bucket; a failed run is resumed
+// by the next one.
 
 /** Files removed by one call to Storage. */
 export const BATCH_SIZE = 100
 
-/** What the function needs from Supabase, so that this file holds only the rules. */
+/** One bucket, as the function needs it from Supabase, so that this file holds only the rules. */
 export interface Store {
-  /** Paths of raw-uploads older than 24 hours and not in use, the oldest first. */
+  /** Paths to delete, the oldest first. */
   listExpired(): Promise<string[]>
   /** Removes the files and returns how many were removed. */
   remove(paths: string[]): Promise<number>
@@ -40,10 +43,13 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
   return diff === 0
 }
 
-/** `secret` is RAW_UPLOADS_CLEANUP_SECRET: empty, it refuses every call. */
+/**
+ * Empties each bucket in turn, in batches. `secret` is RAW_UPLOADS_CLEANUP_SECRET: empty, it refuses
+ * every call. The body of the request is ignored.
+ */
 export async function handleCleanup(
   request: Request,
-  store: Store,
+  stores: readonly Store[],
   secret: string,
 ): Promise<Response> {
   if (request.method !== 'POST') return fail('method_not_allowed', 405)
@@ -51,10 +57,12 @@ export async function handleCleanup(
   if (!secret || !(await sameSecret(given, secret))) return fail('unauthorized', 401)
 
   try {
-    const paths = await store.listExpired()
     let deleted = 0
-    for (let start = 0; start < paths.length; start += BATCH_SIZE) {
-      deleted += await store.remove(paths.slice(start, start + BATCH_SIZE))
+    for (const store of stores) {
+      const paths = await store.listExpired()
+      for (let start = 0; start < paths.length; start += BATCH_SIZE) {
+        deleted += await store.remove(paths.slice(start, start + BATCH_SIZE))
+      }
     }
     console.log(JSON.stringify({ deleted }))
     return json({ deleted }, 200)

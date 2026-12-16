@@ -1,9 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-
 import type { Client } from 'pg'
-import ts from 'typescript'
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, test, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import {
   BATCH_SIZE,
@@ -11,6 +7,7 @@ import {
   type Store,
 } from '../../supabase/functions/raw-uploads-cleanup/cleanup.ts'
 import { createTestActors, type TestActors } from './support/actors'
+import { readLocalSecret, runCleanup, withSecret } from './support/cleanup'
 import { openDatabase, rollBackAfter } from './support/database'
 
 const BUCKET = 'raw-uploads'
@@ -26,35 +23,6 @@ const PNG = Uint8Array.from(
 
 let db: Client
 let actors: TestActors
-
-/** The local-only secret of `supabase/config.jsonc`. */
-function readLocalSecret(): string {
-  const path = fileURLToPath(new URL('../../supabase/config.jsonc', import.meta.url))
-  const { config } = ts.parseConfigFileTextToJson(path, readFileSync(path, 'utf8')) as {
-    config?: { edge_runtime?: { secrets?: Record<string, string> } }
-  }
-  const secret = config?.edge_runtime?.secrets?.RAW_UPLOADS_CLEANUP_SECRET
-  if (!secret) throw new Error('supabase/config.jsonc has no local RAW_UPLOADS_CLEANUP_SECRET')
-  return secret
-}
-
-interface Answer {
-  status: number
-  body: unknown
-}
-
-/** Calls the function as the scheduled job does: no Supabase key, only the headers given. */
-async function runCleanup(headers: Record<string, string> = {}): Promise<Answer> {
-  const { apiUrl } = inject('stack')
-  const response = await fetch(`${apiUrl}/functions/v1/raw-uploads-cleanup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: '{}',
-  })
-  return { status: response.status, body: await response.json() }
-}
-
-const withSecret = () => ({ 'X-Cleanup-Secret': readLocalSecret() })
 
 /** Stores a file as the administrator, then sets its server creation time `hours` ago. */
 async function seed(bucket: string, hours: number): Promise<string> {
@@ -293,7 +261,7 @@ describe('the handler, with Supabase replaced', () => {
       },
     }
 
-    const response = await handleCleanup(request(), store, 'secret-of-the-test')
+    const response = await handleCleanup(request(), [store], 'secret-of-the-test')
 
     expect(await response.json()).toEqual({ deleted: 250 })
     expect(batches.map((batch) => batch.length)).toEqual([100, 100, 50])
@@ -327,7 +295,7 @@ describe('the handler, with Supabase replaced', () => {
     logs.forEach((spy) => spy.mockImplementation(() => {}))
 
     try {
-      const response = await handleCleanup(request(), store, 'secret-of-the-test')
+      const response = await handleCleanup(request(), [store], 'secret-of-the-test')
 
       expect(response.status).toBe(500)
       expect(await response.json()).toEqual({ error: 'unexpected' })
@@ -350,7 +318,7 @@ describe('the handler, with Supabase replaced', () => {
       remove: async () => 0,
     }
 
-    const response = await handleCleanup(request(''), store, '')
+    const response = await handleCleanup(request(''), [store], '')
 
     expect(response.status).toBe(401)
     expect(listed).toBe(false)

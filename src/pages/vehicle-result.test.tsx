@@ -35,14 +35,14 @@ const COMPLETED = vehicle({
   original_photos: ORIGINALS,
   generated_photos: OUTPUTS,
   ad_copy: AD_COPY,
-  // Already 14 February in Paris.
-  photos_expire_at: '2027-02-13T23:30:00+00:00',
+  // Already 14 February in Paris. Far ahead: the real clock decides whether the photos expired.
+  photos_expire_at: '2099-02-13T23:30:00+00:00',
 })
 const FAILED = vehicle({ title: 'Peugeot 308', status: 'failed' })
 
 const LOADING = 'Génération en cours...'
 const OTHER = 'Traiter un autre véhicule'
-const AVAILABLE = 'Photos disponibles jusqu’au 14 février 2027'
+const AVAILABLE = 'Photos disponibles jusqu’au 14 février 2099'
 const PHONE_HINT = 'Ajoutez votre numéro de téléphone à votre profil pour l’inclure dans l’annonce.'
 const FAILURE = 'La génération a échoué. Votre crédit vous a été rendu.'
 const PHOTOS_GONE = 'Les photos ne sont plus disponibles. Recommencez avec de nouvelles photos.'
@@ -176,6 +176,40 @@ test('a completed pack offers to download each photo, all of them, and to copy t
   expect(screen.getByRole('button', { name: 'Télécharger la photo 2' })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Tout télécharger' })).toBeEnabled()
   expect(screen.getByRole('button', { name: "Copier l'annonce" })).toBeEnabled()
+})
+
+test('an expired pack shows "Photos expirées" and a placeholder, signs nothing, and still copies the listing', async () => {
+  const writeText = vi.fn(() => Promise.resolve())
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  server.answerVehicle(
+    vehicle({
+      title: 'Peugeot 308',
+      status: 'completed',
+      original_photos: ORIGINALS,
+      generated_photos: OUTPUTS,
+      ad_copy: AD_COPY,
+      photos_expire_at: '2026-01-01T00:00:00+00:00',
+    }),
+  )
+  await openResult()
+
+  const expired = await screen.findByText('Photos expirées')
+  expect(expired).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Titre' })).toHaveTextContent(AD_COPY.title)
+  const placeholder = document.querySelector('main svg[aria-hidden="true"].lucide-car')
+  expect(placeholder).not.toBeNull()
+  expect(screen.queryByRole('img', { name: /^(Avant|Après)/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/^Photos disponibles jusqu/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Télécharger la photo/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Tout télécharger' })).not.toBeInTheDocument()
+  expect(rawSignRequests).toEqual([])
+  expect(outputSignRequests).toEqual([])
+
+  fireEvent.click(screen.getByRole('button', { name: "Copier l'annonce" }))
+
+  expect(await screen.findByText('Annonce copiée')).toBeVisible()
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining(AD_COPY.hook))
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
 })
 
 test('a completed pack without a phone in the profile suggests adding it', async () => {
