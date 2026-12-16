@@ -22,6 +22,7 @@ afterEach(() => {
 const PUBLIC = [
   '/',
   '/inscription',
+  '/essai',
   '/verifier-email',
   '/confirmation',
   '/connexion',

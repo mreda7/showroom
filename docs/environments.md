@@ -205,12 +205,13 @@ model, run `evals/prefill` ([README](../evals/prefill/README.md)).
 ### 9. Cleanup of the vehicle photos
 
 Every hour, the job `raw-uploads-cleanup` of pg_cron calls the function of the same name, which
-deletes, in two buckets:
+deletes, in three buckets:
 
 - `raw-uploads`: the photos that no vehicle uses, 24 hours after their upload, and the originals of
   the vehicles whose photos expired (60 days after their generation);
 - `showroom-outputs`: the outputs of the vehicles whose photos expired, of failed vehicles, and of
-  vehicles that no longer exist.
+  vehicles that no longer exist;
+- `demo`: the files of the visitor demo, 24 hours after their upload.
 
 The vehicle, its details and its listing stay. From the expiry, Storage already refuses to read its
 photos. The migrations create the job; until the steps below are done, it sends nothing and the
@@ -334,6 +335,29 @@ No `VITE_*` variable is needed. Never set `PAYMENT_PROVIDER` on a hosted project
 stack only, where Checkout answers with a simulated session and the portal with a simulated URL, both
 returning to the application. With `STRIPE_MODE` set, the simulated provider is refused
 (`503 payments_unavailable`).
+
+### 12. Demo
+
+The function `demo-preview` lets a visitor without an account try one photo. It uses the provider keys
+of steps 8 and 10, and answers `503 demo_unavailable` until the project also has these two Edge
+Function secrets:
+
+- `DEMO_IP_SECRET`: the key of the HMAC under which the client IP is stored, at least 32 characters,
+  for example `openssl rand -hex 32`. One per environment. Changing it resets the limits of every IP.
+- `DEMO_DAILY_CAP`: the most demos in a rolling 24 hours, all visitors together. `0` turns the demo
+  off.
+
+Set each one typing it at the prompt, as in step 8:
+
+```bash
+read -rs DEMO_IP_SECRET && export DEMO_IP_SECRET
+read -r DEMO_DAILY_CAP && export DEMO_DAILY_CAP
+pnpm exec supabase secrets set --remote=<project ref> \
+  --env-file <(printf 'DEMO_IP_SECRET=%s\nDEMO_DAILY_CAP=%s\n' "$DEMO_IP_SECRET" "$DEMO_DAILY_CAP")
+unset DEMO_IP_SECRET DEMO_DAILY_CAP
+```
+
+Never set `DEMO_TRUST_TEST_IP` on a hosted project: it lets the client choose its IP.
 
 ## Migrations
 

@@ -202,6 +202,19 @@ export const deleteVehicleRequests: unknown[] = []
 /** The owner header and the body of each call of the function `delete-account`, in order. */
 export const deleteAccountRequests: { owner: string | null; body: unknown }[] = []
 
+interface DemoRequest {
+  type: string | null
+  decor: string | null
+  size: number
+}
+
+/** What the browser sent to the function `demo-preview`, in order. */
+export const demoRequests: DemoRequest[] = []
+
+/** The 60 s signed URL of the watermarked preview, as `demo-preview` gives it. */
+export const DEMO_PREVIEW_URL =
+  'https://project.example.test/storage/v1/object/sign/demo-previews/demo/attempt.jpg?token=demo-token'
+
 /** An offer as the function `offers` gives it. The amounts are fictitious, in cents. */
 export interface OfferRow {
   id: 'discovery' | 'starter' | 'pro'
@@ -325,6 +338,9 @@ export function startAuthServer() {
   serverCalls.length = 0
   deleteVehicleRequests.length = 0
   deleteAccountRequests.length = 0
+  demoRequests.length = 0
+  let demoAnswer: Answer = { status: 200, body: { previewUrl: DEMO_PREVIEW_URL } }
+  let heldDemo: Promise<void> | undefined
   offerRequests.length = 0
   checkoutRequests.length = 0
   ledgerRequests.length = 0
@@ -445,6 +461,24 @@ export function startAuthServer() {
         body: JSON.parse(String(init?.body)) as Record<string, unknown>,
       })
       return respond(packAnswers.shift() ?? packAnswer)
+    }
+    if (path === '/functions/v1/demo-preview') {
+      const body = init?.body
+      demoRequests.push({
+        type: new Headers(init?.headers).get('Content-Type'),
+        decor: new Headers(init?.headers).get('X-Demo-Decor'),
+        size: body instanceof Blob ? body.size : -1,
+      })
+      // As `fetch`: the signal of the browser ends a request that has no answer yet.
+      const signal = init?.signal
+      const aborted = new Promise<never>((_, reject) => {
+        if (signal?.aborted) reject(signal.reason as Error)
+        signal?.addEventListener('abort', () => {
+          reject(signal.reason as Error)
+        })
+      })
+      if (heldDemo) await Promise.race([heldDemo, aborted])
+      return Promise.race([respond(demoAnswer), aborted])
     }
     if (path === '/functions/v1/offers') {
       offerRequests.push(init?.method ?? 'GET')
@@ -649,6 +683,21 @@ export function startAuthServer() {
     /** The next calls of `generate-vehicle-pack` get these answers, in order, then the usual one. */
     answerNextPacks: (...next: Answer[]) => {
       packAnswers.push(...next)
+    },
+    /** The answer of `demo-preview`. By default, the signed URL of a preview. */
+    answerDemo: (next: Answer) => {
+      demoAnswer = next
+    },
+    /** The calls of `demo-preview` wait, until the function that it returns is called. */
+    holdDemo: () => {
+      let release = () => {}
+      heldDemo = new Promise((resolve) => {
+        release = resolve
+      })
+      return () => {
+        heldDemo = undefined
+        release()
+      }
     },
     /** The answer of `offers`. By default, the fictitious offers. */
     answerOffers: (next: Answer) => {

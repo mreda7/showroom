@@ -46,6 +46,11 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
             L’adresse IP et le navigateur sont aussi liés à chaque session ouverte.
           </li>
           <li>
+            Essai sans compte : la photo envoyée et le décor choisi, traités par Photoroom puis
+            OpenAI pour créer l’aperçu ; l’aperçu avec filigrane ; une empreinte de votre adresse
+            IP, calculée avec une clé secrète, sans l’adresse elle-même.
+          </li>
+          <li>
             Rapports d’erreur et temps de chargement, filtrés pour retirer les emails, les
             identifiants et les paramètres des adresses.
           </li>
@@ -64,6 +69,11 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>
             Protéger le service contre les abus, dont les adresses email jetables et un second essai
             gratuit avec la même adresse : intérêt légitime à assurer la sécurité.
+          </li>
+          <li>
+            Créer l’aperçu de l’essai sans compte, et le limiter à un essai gratuit par connexion
+            pour empêcher les abus : intérêt légitime à présenter le service et à assurer sa
+            sécurité.
           </li>
           <li>
             Corriger les erreurs et mesurer les temps de chargement : intérêt légitime à fournir un
@@ -129,6 +139,12 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>
             Empreinte de l’adresse email qui a reçu l’essai gratuit, sans l’adresse elle-même : 3
             ans, même après la suppression du compte, pour empêcher un second essai gratuit.
+          </li>
+          <li>Empreinte de l’adresse IP de l’essai sans compte : 24 heures, puis suppression.</li>
+          <li>
+            Photo et aperçu de l’essai sans compte : la photo n’est pas conservée après la création
+            de l’aperçu, et l’aperçu est supprimé au bout de 24 heures. Leur conservation chez
+            OpenAI et Photoroom est indiquée dans la liste des sous-traitants.
           </li>
           <li>
             Sauvegardes de la base de données : 30 jours au plus. Une donnée supprimée disparaît

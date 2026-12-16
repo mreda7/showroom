@@ -1,5 +1,5 @@
 // Supabase Edge Function: pg_cron calls it every hour to delete the old and expired vehicle photos, in
-// raw-uploads and showroom-outputs. See cleanup.ts.
+// raw-uploads and showroom-outputs, and the demo files. See cleanup.ts.
 // supabase/config.jsonc: verify_jwt false, the function checks its own secret instead.
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 
@@ -32,6 +32,7 @@ const bucketStore = (bucket: string, list: () => Promise<string[]>): Store => ({
 const stores = [
   bucketStore('raw-uploads', () => listed('raw_uploads_to_delete', { max_age: '24 hours' })),
   bucketStore('showroom-outputs', () => listed('showroom_outputs_to_delete')),
+  bucketStore('demo', () => listed('demo_files_to_delete', { max_age: '24 hours' })),
 ]
 
 Deno.serve((request) =>

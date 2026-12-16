@@ -1,6 +1,7 @@
-// Deletes the vehicle photos that are no longer needed, in two buckets: in raw-uploads, the photos that
-// no vehicle uses 24 hours after their upload and the originals of expired vehicles; in
-// showroom-outputs, the outputs of expired, failed and deleted vehicles. The database lists them. The
+// Deletes the photos that are no longer needed, in three buckets: in raw-uploads, the photos that no
+// vehicle uses 24 hours after their upload and the originals of expired vehicles; in showroom-outputs,
+// the outputs of expired, failed and deleted vehicles; in demo, the files older than 24 hours. The
+// database lists them. The
 // job `raw-uploads-cleanup` of pg_cron calls this function every hour with a secret of its own: it sends
 // no Supabase key. One run deletes at most the 1000 oldest files of each bucket; a failed run is resumed
 // by the next one.
