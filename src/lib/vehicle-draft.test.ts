@@ -52,6 +52,16 @@ test('a saved draft comes back as it was, details included', () => {
   expect(openDraft(USER_ID, NOW + 1000)).toEqual(draft)
 })
 
+test('a saved draft comes back with its pre-fill', () => {
+  const draft: VehicleDraft = {
+    ...openDraft(USER_ID, NOW),
+    prefill: { status: 'done', suggested: 'Peugeot 308', touched: false },
+  }
+  saveDraft(draft)
+
+  expect(openDraft(USER_ID, NOW + 1000)).toEqual(draft)
+})
+
 test('the draft of another user is discarded', () => {
   const theirs = openDraft('another-user', NOW)
 
@@ -77,6 +87,8 @@ test('a broken draft is discarded', () => {
   expect(openDraft(USER_ID, NOW).photos).toEqual([])
   sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...stored(), decor: 'beach' }))
   expect(openDraft(USER_ID, NOW).decor).toBe('modern_showroom')
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...stored(), prefill: { status: 'late' } }))
+  expect(openDraft(USER_ID, NOW).prefill).toBeUndefined()
 })
 
 test('clearing removes the draft', () => {

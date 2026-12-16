@@ -3,7 +3,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { reportError } from '@/lib/monitoring'
 import { clearDraft, type VehicleDetails, type VehicleDraft } from '@/lib/vehicle-draft'
-import { creditRequests, credits, openSession, startAuthServer } from '@/test/auth-server'
+import {
+  creditRequests,
+  credits,
+  openSession,
+  prefillRequests,
+  startAuthServer,
+  suggestion,
+} from '@/test/auth-server'
 import { findTitle, open } from '@/test/open'
 import { stubPhotoBrowser } from '@/test/photos'
 
@@ -26,7 +33,13 @@ const EMPTY_DETAILS: VehicleDetails = {
   price: '',
   notes: '',
 }
+const SECOND_PHOTO = {
+  id: '00000000-0000-4000-8000-000000000002',
+  path: `${USER_ID}/${DRAFT_ID}/00000000-0000-4000-8000-000000000002`,
+}
 const DETAILS = '/vehicules/nouveau?etape=details'
+const ANALYSING = 'Analyse de la photo…'
+const SUGGESTED = 'Suggéré, à vérifier'
 const INTRO = 'Tout est facultatif — plus vous en dites, meilleure est l’annonce.'
 const SOON = 'La génération sera bientôt disponible.'
 const NO_CREDIT = 'Vous n’avez plus de pack disponible. Les formules payantes arrivent bientôt.'
@@ -52,6 +65,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.mocked(reportError).mockClear()
@@ -267,4 +281,221 @@ test('without an uploaded photo, step 2 is replaced with step 1', async () => {
   await findTitle('Nouveau véhicule')
   expect(router.state.location.search).toBe('')
   expect(router.state.historyAction).toBe('REPLACE')
+})
+
+// The pre-fill of "Marque & Modèle".
+
+/** The pre-fill has answered, or given up: the draft says so. */
+async function prefillDone() {
+  await waitFor(() => {
+    expect(stored()?.prefill?.status).toBe('done')
+  })
+}
+
+function expectNoSuggestion() {
+  expect(field('Marque & Modèle')).not.toHaveAccessibleDescription(SUGGESTED)
+  expect(screen.queryByText(SUGGESTED)).not.toBeInTheDocument()
+}
+
+/** Goes to step 1 by the link, then back to step 2. */
+async function backAndForth() {
+  fireEvent.click(screen.getByRole('link', { name: 'Photos' }))
+  await findTitle('Nouveau véhicule')
+  const next = screen.getByRole('button', { name: 'Continuer' })
+  await waitFor(() => {
+    expect(next).toBeEnabled()
+  })
+  fireEvent.click(next)
+  await findTitle('Détails')
+}
+
+test('the first photo is analysed, and its suggestion fills the empty field with a marker', async () => {
+  storeDraft({ photos: [PHOTO, SECOND_PHOTO] })
+  const release = server.holdNextPrefill(suggestion('Peugeot 308'))
+  await openDetails()
+
+  const status = await screen.findByText(ANALYSING)
+  expect(status.closest('[role="status"]')).not.toBeNull()
+  for (const [label] of FIELDS) {
+    expect(field(label)).toBeEnabled()
+    expect(field(label)).not.toHaveAttribute('readonly')
+  }
+  expect(prefillRequests).toEqual([
+    { owner: USER_ID, body: { draft_id: DRAFT_ID, path: PHOTO.path } },
+  ])
+  expect(stored()?.prefill).toEqual({ status: 'requested', touched: false })
+
+  release()
+
+  await waitFor(() => {
+    expect(field('Marque & Modèle')).toHaveValue('Peugeot 308')
+  })
+  expect(field('Marque & Modèle')).toHaveAccessibleDescription(SUGGESTED)
+  expect(screen.getByText(SUGGESTED)).toBeVisible()
+  expect(screen.queryByText(ANALYSING)).not.toBeInTheDocument()
+  expect(stored()).toMatchObject({
+    details: { makeModel: 'Peugeot 308' },
+    prefill: { status: 'done', suggested: 'Peugeot 308', touched: false },
+  })
+  expect(reportError).not.toHaveBeenCalled()
+})
+
+test('a value typed during the analysis is never overwritten', async () => {
+  storeDraft()
+  const release = server.holdNextPrefill(suggestion('Peugeot 308'))
+  await openDetails()
+  await screen.findByText(ANALYSING)
+
+  type('Marque & Modèle', 'Renault Clio')
+  release()
+  await prefillDone()
+
+  expect(field('Marque & Modèle')).toHaveValue('Renault Clio')
+  expectNoSuggestion()
+  expect(stored()?.details.makeModel).toBe('Renault Clio')
+})
+
+test('a field typed then erased during the analysis stays empty', async () => {
+  storeDraft()
+  const release = server.holdNextPrefill(suggestion('Peugeot 308'))
+  await openDetails()
+  await screen.findByText(ANALYSING)
+
+  type('Marque & Modèle', 'R')
+  type('Marque & Modèle', '')
+  release()
+  await prefillDone()
+
+  expect(field('Marque & Modèle')).toHaveValue('')
+  expectNoSuggestion()
+})
+
+test('a value typed before the analysis is never overwritten', async () => {
+  storeDraft({ details: { ...EMPTY_DETAILS, makeModel: 'Renault Clio' } })
+  server.answerPrefill(suggestion('Peugeot 308'))
+  await openDetails()
+
+  await prefillDone()
+
+  expect(field('Marque & Modèle')).toHaveValue('Renault Clio')
+  expectNoSuggestion()
+})
+
+test('editing a suggested field removes the marker', async () => {
+  storeDraft()
+  server.answerPrefill(suggestion('Peugeot 308'))
+  await openDetails()
+  await waitFor(() => {
+    expect(field('Marque & Modèle')).toHaveAccessibleDescription(SUGGESTED)
+  })
+
+  type('Marque & Modèle', 'Peugeot 3008')
+  expectNoSuggestion()
+  type('Marque & Modèle', 'Peugeot 308')
+  expectNoSuggestion()
+  expect(stored()?.prefill).toMatchObject({ touched: true })
+})
+
+test('without an answer after 5 s, the analysis stops silently and the form stays usable', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  // `AbortSignal.timeout` follows the real clock: here, the fake one.
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    const controller = new AbortController()
+    setTimeout(() => {
+      controller.abort(new DOMException('The operation timed out.', 'TimeoutError'))
+    }, ms)
+    return controller.signal
+  })
+  storeDraft()
+  server.answerPrefill('silent')
+  await openDetails()
+  await screen.findByText(ANALYSING)
+
+  await vi.advanceTimersByTimeAsync(4_500)
+  expect(screen.getByText(ANALYSING)).toBeInTheDocument()
+  await vi.advanceTimersByTimeAsync(600)
+
+  await waitFor(() => {
+    expect(screen.queryByText(ANALYSING)).not.toBeInTheDocument()
+  })
+  await prefillDone()
+  expect(field('Marque & Modèle')).toHaveValue('')
+  expectNoSuggestion()
+  fillAll()
+  expectAllFilled()
+  fireEvent.click(generate())
+  expect(await screen.findByText(SOON)).toBeVisible()
+  expect(reportError).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['a server error', { status: 500, body: {} }],
+  ['a refusal', { status: 403, body: { error: 'no_credit' } }],
+  ['no suggestion', { status: 200, body: { suggestion: null, reason: 'failed' } }],
+  ['a broken suggestion', { status: 200, body: { suggestion: { make_model: 42 } } }],
+  ['a network failure', 'offline' as const],
+])('after %s, the status goes and the form is unchanged, without a message', async (_, answer) => {
+  storeDraft()
+  server.answerPrefill(answer)
+  await openDetails()
+
+  await prefillDone()
+
+  await waitFor(() => {
+    expect(screen.queryByText(ANALYSING)).not.toBeInTheDocument()
+  })
+  expect(field('Marque & Modèle')).toHaveValue('')
+  expectNoSuggestion()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(stored()?.details).toEqual(EMPTY_DETAILS)
+  expect(reportError).not.toHaveBeenCalled()
+})
+
+test('going back and forth during the analysis sends no second request', async () => {
+  storeDraft()
+  const release = server.holdNextPrefill(suggestion('Peugeot 308'))
+  await openDetails()
+  await screen.findByText(ANALYSING)
+
+  await backAndForth()
+  release()
+
+  await waitFor(() => {
+    expect(field('Marque & Modèle')).toHaveValue('Peugeot 308')
+  })
+  expect(field('Marque & Modèle')).toHaveAccessibleDescription(SUGGESTED)
+  await backAndForth()
+  expect(field('Marque & Modèle')).toHaveAccessibleDescription(SUGGESTED)
+  expect(prefillRequests).toHaveLength(1)
+})
+
+test('a draft whose analysis was already requested is not analysed again', async () => {
+  storeDraft({ prefill: { status: 'requested', touched: false } })
+  await openDetails()
+
+  expect(prefillRequests).toHaveLength(0)
+  expect(screen.queryByText(ANALYSING)).not.toBeInTheDocument()
+})
+
+test('without credit, the photo is not analysed', async () => {
+  storeDraft()
+  server.answerCredits(credits())
+  await openDetails()
+
+  expect(await screen.findByText(NO_CREDIT)).toBeVisible()
+  expect(prefillRequests).toHaveLength(0)
+  expect(screen.queryByText(ANALYSING)).not.toBeInTheDocument()
+  expect(stored()?.prefill).toBeUndefined()
+})
+
+test('with an unreadable balance, the photo is analysed', async () => {
+  storeDraft()
+  server.answerCredits({ status: 500, body: {} })
+  server.answerPrefill(suggestion('Peugeot 308'))
+  await openDetails()
+
+  await waitFor(() => {
+    expect(field('Marque & Modèle')).toHaveValue('Peugeot 308')
+  })
+  expect(prefillRequests).toHaveLength(1)
 })
