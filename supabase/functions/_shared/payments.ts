@@ -231,6 +231,31 @@ export const simulatedStripe: StripeApi = {
   },
 }
 
+/** The customer portal, where a user manages the card, the invoices and the cancellation. */
+export interface Portal {
+  /** The URL of a new portal session of the customer. Throws when the provider fails. */
+  open(customer: string, returnUrl: string): Promise<string>
+}
+
+/**
+ * The portal of the environment, or null when payments are not configured: see `chooseStripe`. Stripe
+ * also needs `STRIPE_PORTAL_CONFIGURATION`, the portal configuration made in the dashboard: the default
+ * one may allow plan changes. The simulated portal goes back to the application at once.
+ */
+export function choosePortal(get: (name: string) => string | undefined): Portal | null {
+  const stripe = chooseStripe(get)
+  if (!stripe) return null
+  if (stripe === 'simulated') {
+    return { open: async (_customer, returnUrl) => `${returnUrl}?portail=simule` }
+  }
+  const configuration = get('STRIPE_PORTAL_CONFIGURATION')
+  if (!configuration || !/^bpc_[A-Za-z0-9_]+$/.test(configuration)) return null
+  return {
+    open: (customer, returnUrl) =>
+      stripe.createPortalSession({ customer, returnUrl, configuration }),
+  }
+}
+
 /**
  * The Stripe client of the environment, `simulated`, or null when payments are not configured.
  * `PAYMENT_PROVIDER=simulated` is set on the local stack only, without `STRIPE_MODE`: a hosted project
