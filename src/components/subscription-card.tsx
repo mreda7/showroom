@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { reportError } from '@/lib/monitoring'
@@ -48,6 +48,7 @@ interface SubscriptionCardProps {
 export function SubscriptionCard({ subscription, reload }: SubscriptionCardProps) {
   const headingId = useId()
   const userId = useUserId() ?? ''
+  const navigate = useNavigate()
   const [isOpening, setIsOpening] = useState(false)
   const [portalError, setPortalError] = useState(false)
 
@@ -68,8 +69,16 @@ export function SubscriptionCard({ subscription, reload }: SubscriptionCardProps
     setPortalError(false)
     void openBillingPortal(supabase, userId, window.location.origin).then((answer) => {
       if (answer.result === 'accepted') {
-        // A top-level navigation: the page stays busy until it leaves.
-        window.location.assign(answer.url)
+        const url = new URL(answer.url)
+        if (url.origin !== window.location.origin) {
+          // A top-level navigation: the page stays busy until it leaves.
+          window.location.assign(answer.url)
+          return
+        }
+        // The simulated portal is a page of the app: it opens in the app, and comes back at once.
+        setIsOpening(false)
+        void navigate(`${url.pathname}${url.search}${url.hash}`)
+        reload()
         return
       }
       // The status and the code only: never the URL, the plan or the date.
