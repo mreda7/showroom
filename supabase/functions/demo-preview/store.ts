@@ -12,10 +12,12 @@ const fileOf = (id: string) => `${id}.jpg`
 
 export function createDemoStore(admin: SupabaseClient): DemoStore {
   return {
-    async reserve(ipHmac, cap) {
+    async reserve(ipHmac, cap, campaign) {
+      // Without a campaign, the call of the first version of the function.
       const { data, error } = await admin.rpc('reserve_demo_attempt', {
         ip_hmac: ipHmac,
         daily_cap: cap,
+        ...(campaign ? { campaign } : {}),
       })
       if (error && (REFUSAL_CODES as readonly string[]).includes(error.message)) {
         throw new Refused(error.message as RefusalCode)
