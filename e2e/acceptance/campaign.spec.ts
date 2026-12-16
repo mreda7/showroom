@@ -69,7 +69,7 @@ async function expectNothingStored(page: Page, campaign: Campaign) {
 
 test.describe('the funnel by campaign', () => {
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a visitor from a campaign signs up, and the sign-up is counted for that campaign', async ({
+  test('a visitor from a campaign signs up, and the sign-up is counted for that campaign', async ({
     accounts,
     browser,
     page,
@@ -121,7 +121,7 @@ test.describe('the funnel by campaign', () => {
   })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('without a campaign, "Commencer" leads to the sign-up alone', async ({ page }) => {
+  test('without a campaign, "Commencer" leads to the sign-up alone', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('link', { name: 'Commencer', exact: true })).toHaveAttribute(
       'href',
