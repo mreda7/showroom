@@ -11,8 +11,10 @@ runs:
         cache: pnpm
     - shell: bash
       run: pnpm install --frozen-lockfile
+    # Without --with-deps: the Ubuntu runner already has the libraries of Chromium, and their apt install depends on
+    # a mirror that can take minutes.
     - shell: bash
-      run: pnpm exec playwright install --with-deps --only-shell chromium
+      run: pnpm exec playwright install --only-shell chromium
     # Linux may give these ports of the local stack to an outgoing connection, such as a download.
     - shell: bash
       run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
