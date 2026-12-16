@@ -259,3 +259,24 @@ test('the return address of the simulated portal is replaced by the list of vehi
   })
   expect(router.state.location.pathname).toBe('/vehicules')
 })
+
+test('a portal page of the app itself opens in the app, and the card is read again', async () => {
+  server.answerSubscriptions(subscriptionRows({}))
+  server.answerPortal({
+    status: 200,
+    body: { url: `${window.location.origin}/vehicules?portail=simule` },
+  })
+  const router = await openCard()
+  server.answerSubscriptions(subscriptionRows({ cancel_at_period_end: true }))
+
+  fireEvent.click(await within(card()).findByRole('button', { name: MANAGE }))
+
+  expect(await within(card()).findByText(/Résiliation le/)).toBeVisible()
+  expect(assign).not.toHaveBeenCalled()
+  expect(subscriptionRequests).toHaveLength(2)
+  expect(router.state.location.pathname).toBe('/vehicules')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('')
+  })
+  expect(manage()).toBeEnabled()
+})
