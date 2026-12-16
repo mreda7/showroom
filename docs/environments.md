@@ -178,6 +178,54 @@ The client secret is only in Supabase: never in a `VITE_*` variable, in this rep
 Check it on a phone, in preview: a first sign-in asks for the name of the garage, a later one opens the
 application, and a cancellation returns to the form with "Connexion avec Google annulée."
 
+### 8. Pre-fill of make and model
+
+The function `prefill-vehicle` sends the first photo of a vehicle to OpenAI. Without its key, it answers
+without suggestion, and the form works as before.
+
+1. Create one OpenAI API key for each environment, in a project with **Data retention** at its
+   minimum. Check that OpenAI is listed in `src/legal/processors.ts` with the terms of the account.
+2. Set it in the Supabase project of that environment, typing the key at the prompt. The command line
+   never shows it:
+
+   ```bash
+   read -rs OPENAI_API_KEY && export OPENAI_API_KEY
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'OPENAI_API_KEY=%s\n' "$OPENAI_API_KEY")
+   unset OPENAI_API_KEY
+   ```
+
+The key is only an Edge Function secret: never in a `VITE_*` variable, in this repository or in GitHub.
+Never set `VISION_PROVIDER` on a hosted project: it is for the local stack only. Before changing the
+model, run `evals/prefill` ([README](../evals/prefill/README.md)).
+
+### 9. Cleanup of the vehicle photos
+
+Every hour, the job `raw-uploads-cleanup` of pg_cron calls the function of the same name, which
+deletes the photos of `raw-uploads` that no vehicle uses, 24 hours after their upload. The migrations
+create the job; until the steps below are done, it sends nothing and the photos stay.
+
+1. Generate one secret for each environment, for example with `openssl rand -hex 32`.
+2. Set it as a secret of the Edge Functions of that project, typing it at the prompt:
+
+   ```bash
+   read -rs RAW_UPLOADS_CLEANUP_SECRET && export RAW_UPLOADS_CLEANUP_SECRET
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'RAW_UPLOADS_CLEANUP_SECRET=%s\n' "$RAW_UPLOADS_CLEANUP_SECRET")
+   unset RAW_UPLOADS_CLEANUP_SECRET
+   ```
+
+3. In **Integrations → Vault** of the same project, add two secrets:
+   `raw_uploads_cleanup_url`, `https://<project ref>.supabase.co/functions/v1/raw-uploads-cleanup`,
+   and `raw_uploads_cleanup_secret`, the same value as step 2.
+
+The secret is never in this repository or in GitHub; the value in `supabase/config.jsonc` is for the
+local stack only. After the preview database is emptied, check that the two Vault
+secrets are still there, and add them again if not.
+To check, after minute 17, open **Integrations → Cron → raw-uploads-cleanup**: the last run succeeded,
+and `select status_code, content from net._http_response order by created desc limit 1` shows `200`
+and `{"deleted": n}`.
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes

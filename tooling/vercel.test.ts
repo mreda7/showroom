@@ -48,9 +48,11 @@ test('the CSP connects only to the application, the declared projects and the er
   ])
 })
 
-test('the CSP shows images only from the application and the declared projects', () => {
+test('the CSP shows images only from the application, previews and the declared projects', () => {
+  // `blob:` for the previews of the photos that the browser prepared; never `data:`.
   expect(csp.get('img-src')).toEqual([
     "'self'",
+    'blob:',
     `https://${SUPABASE_HOSTS.preview}`,
     `https://${SUPABASE_HOSTS.production}`,
   ])

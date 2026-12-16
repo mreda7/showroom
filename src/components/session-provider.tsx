@@ -16,6 +16,7 @@ import {
   startRecovery,
 } from '@/lib/stored-session'
 import { supabase } from '@/lib/supabase'
+import { clearDraft } from '@/lib/vehicle-draft'
 
 /** What can be shown before the client answers. */
 function readFirstState(): SessionState {
@@ -37,6 +38,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Without network, the client sends no session, but keeps the one that it could not renew.
       const isSignedIn = current !== null || hasStoredSession()
       const user = readStoredUserId() ?? current?.user.id
+      // The next user of this tab must not find the vehicle of this one.
+      if (event === 'SIGNED_OUT') clearDraft()
       if (event === 'PASSWORD_RECOVERY' && current) startRecovery(current.user.id)
       // During a recovery, the only change of the user is the new password. The session of another
       // account ends it too: the one of the recovery is gone.
@@ -45,6 +48,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSession(!isSignedIn ? 'signed out' : isRecovering(user) ? 'recovering' : 'signed in')
     })
     const stopListening = onSessionForgotten(() => {
+      clearDraft()
       endRecovery()
       setUserId(undefined)
       setSession('signed out')

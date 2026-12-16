@@ -20,7 +20,9 @@ interface Processor {
  *   transfers 12.1);
  * - Vercel: https://vercel.com/legal/dpa.md, https://vercel.com/legal/privacy-notice;
  * - Sentry: https://sentry.io/legal/dpa/,
- *   https://docs.sentry.io/organization/data-storage-location/.
+ *   https://docs.sentry.io/organization/data-storage-location/;
+ * - OpenAI (2026-12-15, to confirm with the terms accepted for the account):
+ *   https://openai.com/policies/data-processing-addendum/, https://openai.com/policies/row-terms-of-use/.
  */
 export const PROCESSORS: Processor[] = [
   {
@@ -49,5 +51,13 @@ export const PROCESSORS: Processor[] = [
     location: 'Rapports stockés à Francfort, en Allemagne.',
     transfer:
       'Pour un accès depuis les États-Unis : cadre de protection des données UE–États-Unis, ou clauses contractuelles types de la Commission européenne.',
+  },
+  {
+    name: 'OpenAI',
+    company: 'OpenAI Ireland Limited, Irlande',
+    role: 'Suggestion de la marque et du modèle à partir de la première photo d’un véhicule.',
+    data: 'La première photo du véhicule, sans email ni identifiant du compte. Conservée au plus 30 jours pour la détection des abus, jamais utilisée pour l’entraînement.',
+    location: 'États-Unis.',
+    transfer: 'Clauses contractuelles types de la Commission européenne.',
   },
 ]

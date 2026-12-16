@@ -17,5 +17,11 @@
     "skipLibCheck": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["vite.config.ts", "vitest.integration.config.ts", "tooling", "tests/integration"]
+  "include": [
+    "vite.config.ts",
+    "vitest.integration.config.ts",
+    "tooling",
+    "tests/integration",
+    "evals"
+  ]
 }

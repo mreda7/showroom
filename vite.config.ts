@@ -64,6 +64,7 @@ export default defineConfig({
     include: [
       'src/**/*.test.{ts,tsx}',
       'tooling/**/*.test.ts',
+      'evals/**/*.test.ts',
       'tests/integration/support/**/*.test.ts',
     ],
     // Otherwise a style sheet is empty, even read as text.

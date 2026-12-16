@@ -81,6 +81,47 @@ export const logoRequests: FileRequest[] = []
 /** The paths whose signed URL the browser asked for, in order. */
 export const signRequests: { path: string; expiresIn: unknown }[] = []
 
+interface RawUploadRequest {
+  type: string | null
+  size: number
+  owner: string | null
+  draftId: string | null
+  photoId: string | null
+}
+
+/** What the browser sent to the function `raw-upload`, in order. */
+export const rawUploadRequests: RawUploadRequest[] = []
+/** The paths that the browser asked Storage to delete from `raw-uploads`, in order. */
+export const rawDeletes: string[] = []
+/** The paths of `raw-uploads` whose signed URL the browser asked for, in order. */
+export const rawSignRequests: { path: string; expiresIn: unknown }[] = []
+interface PrefillRequest {
+  owner: string | null
+  body: unknown
+}
+
+/** What the browser sent to the function `prefill-vehicle`, in order. */
+export const prefillRequests: PrefillRequest[] = []
+/** The answer of `prefill-vehicle` with a suggestion, as the function gives it. */
+export const suggestion = (makeModel: string): Answer => ({
+  status: 200,
+  body: { suggestion: { make_model: makeModel } },
+})
+/** The queries of the browser on the credit balances, in order. */
+export const creditRequests: URLSearchParams[] = []
+
+/** The answer of the server to a read of the balances: no row when nothing is given. */
+export const credits = (
+  balance?: Partial<{ subscription: number; trial: number; purchase: number }>,
+): Answer => {
+  if (!balance) return { status: 200, body: [] }
+  const { subscription = 0, trial = 0, purchase = 0 } = balance
+  return {
+    status: 200,
+    body: [{ balance: subscription + trial + purchase, subscription, trial, purchase }],
+  }
+}
+
 /** Stands for the auth server: the real client runs, only the network is replaced. */
 export function startAuthServer() {
   requests.length = 0
@@ -88,6 +129,22 @@ export function startAuthServer() {
   profileRequests.length = 0
   logoRequests.length = 0
   signRequests.length = 0
+  rawUploadRequests.length = 0
+  rawDeletes.length = 0
+  rawSignRequests.length = 0
+  creditRequests.length = 0
+  prefillRequests.length = 0
+  // As the function without a provider: no suggestion.
+  let prefillAnswer: Answer | 'silent' = {
+    status: 200,
+    body: { suggestion: null, reason: 'unavailable' },
+  }
+  let heldPrefill: Promise<Answer> | undefined
+  let creditAnswer = credits({ trial: 1 })
+  const missingRawObjects = new Set<string>()
+  const rawSignAnswers: Answer[] = []
+  const rawUploadAnswers: Answer[] = []
+  let rawDeleteAnswer: Answer = { status: 200, body: [] }
   let answer: Answer = { status: 200, body: {} }
   let settingsAnswer = settings(false)
   let profileAnswer = profile({ garageName: 'Garage Test' })
@@ -126,6 +183,74 @@ export function startAuthServer() {
         owner: new Headers(init?.headers).get('X-Garage-Owner'),
       })
       return respond(logoAnswer)
+    }
+    if (path === '/functions/v1/raw-upload') {
+      const headers = new Headers(init?.headers)
+      const body = init?.body
+      const request = {
+        type: headers.get('Content-Type'),
+        size: body instanceof Blob ? body.size : -1,
+        owner: headers.get('X-Garage-Owner'),
+        draftId: headers.get('X-Draft-Id'),
+        photoId: headers.get('X-Photo-Id'),
+      }
+      rawUploadRequests.push(request)
+      // As the function: the path comes from the session and the two identifiers.
+      return respond(
+        rawUploadAnswers.shift() ?? {
+          status: 200,
+          body: { path: `${USER.id}/${request.draftId}/${request.photoId}` },
+        },
+      )
+    }
+    if (path === '/functions/v1/prefill-vehicle') {
+      prefillRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: JSON.parse(String(init?.body)) as unknown,
+      })
+      if (heldPrefill) {
+        const held = heldPrefill
+        heldPrefill = undefined
+        return respond(await held)
+      }
+      if (prefillAnswer === 'silent') {
+        // No answer: only the signal of the browser ends the request, as `fetch` does.
+        const signal = init?.signal
+        return new Promise<Response>((_, reject) => {
+          signal?.addEventListener('abort', () => {
+            reject(signal.reason as Error)
+          })
+        })
+      }
+      return respond(prefillAnswer)
+    }
+    if (path === '/storage/v1/object/raw-uploads' && init?.method === 'DELETE') {
+      const { prefixes } = JSON.parse(String(init.body)) as { prefixes: string[] }
+      rawDeletes.push(...prefixes)
+      return respond(rawDeleteAnswer)
+    }
+    if (path === '/rest/v1/credit_balances') {
+      creditRequests.push(url.searchParams)
+      return respond(creditAnswer)
+    }
+    const rawSigned = /^\/storage\/v1\/object\/sign\/raw-uploads\/(.+)$/.exec(path)
+    if (rawSigned?.[1]) {
+      const object = decodeURIComponent(rawSigned[1])
+      const { expiresIn } = JSON.parse(String(init?.body)) as { expiresIn: unknown }
+      rawSignRequests.push({ path: object, expiresIn })
+      const next = rawSignAnswers.shift()
+      if (next) return respond(next)
+      // As Storage, for an object that is gone.
+      if (missingRawObjects.has(object)) {
+        return respond({
+          status: 400,
+          body: { statusCode: '404', error: 'not_found', message: 'Object not found' },
+        })
+      }
+      return respond({
+        status: 200,
+        body: { signedURL: `/object/sign/raw-uploads/${rawSigned[1]}?token=raw-token` },
+      })
     }
     const signed = /^\/storage\/v1\/object\/sign\/garage-logos\/(.+)$/.exec(path)
     if (signed?.[1]) {
@@ -181,6 +306,42 @@ export function startAuthServer() {
     /** The answer of the function `garage-logo`. By default, it accepts the logo. */
     answerLogo: (next: Answer) => {
       logoAnswer = next
+    },
+    /** The next uploads of a vehicle photo get these answers, in order, then are accepted. */
+    answerRawUploads: (...next: Answer[]) => {
+      rawUploadAnswers.push(...next)
+    },
+    /** The answer of Storage to a deletion of vehicle photos. By default, it deletes them. */
+    answerRawDelete: (next: Answer) => {
+      rawDeleteAnswer = next
+    },
+    /** The answer of the server to a read of the credit balances. By default, a trial credit. */
+    answerCredits: (next: Answer) => {
+      creditAnswer = next
+    },
+    /** The answer of `prefill-vehicle`; `silent` never answers. By default, no suggestion. */
+    answerPrefill: (next: Answer | 'silent') => {
+      prefillAnswer = next
+    },
+    /** The next call of `prefill-vehicle` waits for this answer, until the returned function is called. */
+    holdNextPrefill: (late: Answer) => {
+      let release = () => {}
+      heldPrefill = new Promise((resolve) => {
+        release = () => {
+          resolve(late)
+        }
+      })
+      return () => {
+        release()
+      }
+    },
+    /** Storage no longer holds this object of `raw-uploads`: signing it fails. */
+    forgetRawObject: (path: string) => {
+      missingRawObjects.add(path)
+    },
+    /** The answer of Storage to the next signed URL of `raw-uploads`, once. */
+    answerNextRawSign: (next: Answer) => {
+      rawSignAnswers.push(next)
     },
     /** The answer of Storage to a signed URL. By default, it gives one. */
     answerSign: (next: Answer) => {

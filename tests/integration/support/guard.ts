@@ -5,9 +5,14 @@ import type { Client } from 'pg'
 import ts from 'typescript'
 
 /** SECURITY DEFINER functions that a client role may execute. Justify each entry. */
-const ALLOWED_DEFINER_FUNCTIONS = [
+export const ALLOWED_DEFINER_FUNCTIONS = [
   // Part of Supabase (database webhooks). It is a trigger function: nobody can call it directly.
   'supabase_functions.http_request()',
+  // Part of Supabase (pg_net, for the scheduled cleanup of raw-uploads). Its extension trigger grants them
+  // to the client roles, and `postgres` cannot revoke them. The API does not expose the schema `net`, and
+  // no function of an exposed schema calls them.
+  'net.http_get(text, jsonb, jsonb, integer)',
+  'net.http_post(text, jsonb, jsonb, jsonb, integer)',
 ]
 
 /** The schemas that the API exposes, from `supabase/config.jsonc`. */
