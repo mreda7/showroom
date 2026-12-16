@@ -30,8 +30,8 @@ started. In production, the exact list is `https://<production address>` followe
 
 The last two bring the user back from Google with the campaign of the address (`utm_source`,
 `utm_medium`, `utm_campaign`): an exact address does not match a query string. `**` matches any
-characters ([redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), to check again with
-each change of this list; the dashboard change is tracked in BON-308). The application then sends the
+characters ([redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), checked on 2026-12-16,
+to check again with each change of this list; the dashboard change is tracked in BON-308). The application then sends the
 campaign with `auth.updateUser({ data: { utm } })`, which merges it with the existing metadata
 ([updateUser](https://supabase.com/docs/reference/javascript/auth-updateuser); checked on the local
 stack on 2026-12-16 by `tests/integration/garage-profiles.test.ts`).
