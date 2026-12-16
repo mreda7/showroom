@@ -160,7 +160,7 @@ test('an offline read is explained the same way, without a report', async () => 
 })
 
 test('"Gérer mon abonnement" opens the customer portal of the server', async () => {
-  server.answerSubscriptions(subscriptionRows())
+  server.answerSubscriptions(subscriptionRows({}))
   await openCard()
 
   fireEvent.click(await within(card()).findByRole('button', { name: MANAGE }))
@@ -173,7 +173,7 @@ test('"Gérer mon abonnement" opens the customer portal of the server', async ()
 })
 
 test('the button is disabled while the portal opens, and a second press sends nothing', async () => {
-  server.answerSubscriptions(subscriptionRows())
+  server.answerSubscriptions(subscriptionRows({}))
   server.answerPortal('pending')
   await openCard()
 
@@ -191,7 +191,7 @@ test.each([
   'https://billing.stripe.com.evil.example.test/p',
   'javascript:alert(1)',
 ])('a foreign portal URL %s is refused with the portal error', async (url) => {
-  server.answerSubscriptions(subscriptionRows())
+  server.answerSubscriptions(subscriptionRows({}))
   server.answerPortal({ status: 200, body: { url } })
   await openCard()
 
@@ -207,7 +207,7 @@ test.each([
   ['a refusal', { status: 503, body: { error: 'payments_unavailable' } } as const],
   ['no answer', 'offline' as const],
 ])('%s of the portal shows the portal error', async (_, answer) => {
-  server.answerSubscriptions(subscriptionRows())
+  server.answerSubscriptions(subscriptionRows({}))
   server.answerPortal(answer)
   await openCard()
 
@@ -233,7 +233,7 @@ test('a portal error reports its status and code, never the plan or the date', a
 })
 
 test('back from the portal in the browser history, the card is read again', async () => {
-  server.answerSubscriptions(subscriptionRows())
+  server.answerSubscriptions(subscriptionRows({}))
   server.answerPortal('pending')
   await openCard()
   fireEvent.click(await within(card()).findByRole('button', { name: MANAGE }))

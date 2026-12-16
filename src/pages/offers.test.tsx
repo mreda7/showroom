@@ -414,7 +414,7 @@ test('a subscription already running is explained, and the plans are read again'
   server.answerOffers(OPEN_PLANS)
   server.answerCheckout({ status: 409, body: { error: 'already_subscribed' } })
   await openOffers()
-  server.answerSubscriptions(subscriptionRows())
+  server.answerSubscriptions(subscriptionRows({}))
 
   fireEvent.click(within(card('Starter')).getByRole('button'))
 
