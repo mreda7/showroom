@@ -72,7 +72,18 @@ export interface SubscriptionPayments {
   cancelSubscription(id: string): Promise<unknown>
 }
 
+/** What the deletion of an account needs from the provider. */
+export interface CustomerPayments {
+  /**
+   * Cancels at once every non-ended subscription of the customer, then expires these Checkout sessions.
+   * The customer and its invoices stay, for the accounts. Safe to repeat. Throws when the provider fails.
+   */
+  closeCustomer(customer: string, sessions: string[]): Promise<void>
+}
+
 const MAX_CREDITS = 1000
+/** More subscriptions than a customer may have: one non-ended at most, and the ended ones. */
+const MAX_LISTED_SUBSCRIPTIONS = 100
 const PLANS: readonly Plan[] = ['starter', 'pro']
 
 /** The Stripe statuses of a subscription that has not ended: one per user at most. */
@@ -181,6 +192,35 @@ function createSubscriptionPayments(
   }
 }
 
+const isStripeStatus = (error: unknown, status: number) =>
+  error instanceof Error && error.message === `stripe_status_${status}`
+
+export function createCustomerPayments(stripe: StripeClient): CustomerPayments {
+  return {
+    async closeCustomer(customer, sessions) {
+      const subscriptions = await stripe.listSubscriptions(customer, MAX_LISTED_SUBSCRIPTIONS)
+      for (const { id, status } of subscriptions) {
+        if (!NON_ENDED.includes(status)) continue
+        try {
+          await stripe.cancelSubscription(id, 'delete-account')
+        } catch (error) {
+          // `resource_missing`: the subscription is already gone.
+          if (!isStripeStatus(error, 404)) throw error
+        }
+      }
+      for (const id of sessions) {
+        try {
+          await stripe.expireSession(id)
+        } catch (error) {
+          // Stripe refuses a session that is not open: one already expired or complete is done.
+          const { status } = await stripe.retrieveSession(id)
+          if (status === 'open') throw error
+        }
+      }
+    },
+  }
+}
+
 const hex = (uuid: string) => uuid.replaceAll('-', '')
 
 /** Sessions of this worker. One that is not here any more counts as expired. */
@@ -228,6 +268,16 @@ export const simulatedStripe: StripeApi = {
     return session
       ? { id, status: 'open', ...session }
       : { id, status: 'expired', url: null, expires_at: 0 }
+  },
+}
+
+/** The closings of the simulated provider, in order: it has no subscription, and no network. */
+export const simulatedClosings: { customer: string; sessions: string[] }[] = []
+
+const simulatedCustomerPayments: CustomerPayments = {
+  async closeCustomer(customer, sessions) {
+    simulatedClosings.push({ customer, sessions: [...sessions] })
+    for (const id of sessions) simulatedSessions.delete(id)
   },
 }
 
@@ -299,4 +349,13 @@ export function chooseSubscriptionPayments(
     (id) => stripe.retrieveSubscription(id),
     (id) => stripe.cancelSubscription(id),
   )
+}
+
+/** The provider of the account deletion, or null when payments are not configured. */
+export function chooseCustomerPayments(
+  get: (name: string) => string | undefined,
+): CustomerPayments | null {
+  const stripe = chooseStripe(get)
+  if (!stripe) return null
+  return stripe === 'simulated' ? simulatedCustomerPayments : createCustomerPayments(stripe)
 }
