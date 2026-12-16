@@ -2,7 +2,7 @@
 
 |             | Local                | Preview                                                                    | Production                                                     |
 | ----------- | -------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Application | `pnpm dev`           | Vercel, one address for each pull request                                  | Vercel, from `main`                                            |
+| Application | `pnpm dev`           | Vercel, one address for each story branch (`story/**`)                     | Vercel, from `main`                                            |
 | Database    | Local Supabase stack | The preview Supabase project, shared by all                                | The production Supabase project                                |
 | Migrations  | `pnpm db:reset`      | `database.yml`, on a pull request to `main`, once a human approves the run | `database.yml`, after the merge, once a human approves the run |
 | Emails      | Local mailbox        | Supabase's default service                                                 | Supabase's default service                                     |
@@ -93,6 +93,9 @@ commercial use. Then:
    and the error reports use the commit.
 3. Keep **Standard Protection** on (**Deployment Protection**), so that a preview asks for a login.
 4. Keep **Git Fork Protection** on (**Security**), so that a fork is deployed only after an approval.
+5. Only `main` and the story branches are deployed (`git.deploymentEnabled` in `vercel.json`): the
+   ticket branches of the factory would use up the 100 deployments a day of the Hobby plan, and the
+   production deployment of a merge would then fail.
 
 ### 5. GitHub
 
