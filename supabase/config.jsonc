@@ -70,7 +70,7 @@
     "delete-vehicle": { "verify_jwt": true },
     "delete-account": { "verify_jwt": true },
     // pg_cron sends no Supabase key: the function checks its own secret, `X-Cleanup-Secret`. It cleans
-    // raw-uploads and showroom-outputs: the name stays, as the Vault entries of the hosted projects.
+    // raw-uploads, showroom-outputs and demo: the name stays, as the Vault entries of the hosted projects.
     "raw-uploads-cleanup": { "verify_jwt": false },
     // pg_net sends no Supabase key: the function checks its own secret, `Authorization: Bearer`.
     // The font of the plates is read from disk, so the deploy bundles it.

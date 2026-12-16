@@ -202,12 +202,13 @@ model, run `evals/prefill` ([README](../evals/prefill/README.md)).
 ### 9. Cleanup of the vehicle photos
 
 Every hour, the job `raw-uploads-cleanup` of pg_cron calls the function of the same name, which
-deletes, in two buckets:
+deletes, in three buckets:
 
 - `raw-uploads`: the photos that no vehicle uses, 24 hours after their upload, and the originals of
   the vehicles whose photos expired (60 days after their generation);
 - `showroom-outputs`: the outputs of the vehicles whose photos expired, of failed vehicles, and of
-  vehicles that no longer exist.
+  vehicles that no longer exist;
+- `demo`: the files of the visitor demo, 24 hours after their upload.
 
 The vehicle, its details and its listing stay. From the expiry, Storage already refuses to read its
 photos. The migrations create the job; until the steps below are done, it sends nothing and the
