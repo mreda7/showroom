@@ -267,6 +267,58 @@ select vault.create_secret('local-only-vehicle-pack-task', 'vehicle_pack_worker_
 
 Never set `IMAGE_PROVIDER` or `VISION_PROVIDER` on a hosted project: they are for the local stack only.
 
+### 11. Payments
+
+The function `checkout` opens a Stripe Checkout. It answers `503 payments_unavailable` until the project
+has these Edge Function secrets:
+
+| Secret              | Preview                                               | Production                            |
+| ------------------- | ----------------------------------------------------- | ------------------------------------- |
+| `STRIPE_SECRET_KEY` | A test key (`sk_test_` or `rk_test_`)                 | A live key (`sk_live_` or `rk_live_`) |
+| `STRIPE_MODE`       | `test`                                                | `live`                                |
+| `APP_ORIGINS`       | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production address>`        |
+
+A key whose mode is not `STRIPE_MODE` also gives 503. `APP_ORIGINS` lists the exact origins of the
+application, comma-separated, as the redirect URLs of step 1: the return URLs of Checkout use the
+`Origin` of the request, and any other origin is refused. One `*` matches one part of a host name.
+
+1. In Stripe, in the mode of the environment, create the products of the offers. Give each price a
+   **lookup key**, `discovery`, `starter` or `pro`, the currency EUR, and the metadata `credits`: the
+   number of packs it buys, from 1 to 1000. Discovery is a one-time price; the others are monthly.
+2. Turn on **Stripe Tax** with the settings decided after the VAT advice, and the invoices of
+   Checkout. Check that Stripe is listed in `src/legal/processors.ts` with the terms of the account.
+3. Create a restricted key with write access to Customers and Checkout Sessions, and read access to
+   Prices. Set the three secrets in the Supabase project of that environment, as in step 8:
+
+   ```bash
+   read -rs STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'STRIPE_SECRET_KEY=%s\n' "$STRIPE_SECRET_KEY")
+   unset STRIPE_SECRET_KEY
+   pnpm exec supabase secrets set --remote=<project ref> STRIPE_MODE=<test or live> \
+     APP_ORIGINS=<origins>
+   ```
+
+4. In Stripe, in the same mode, add a webhook endpoint with the address
+   `https://<project ref>.supabase.co/functions/v1/stripe-webhook` and these 4 events:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` and `checkout.session.expired`. Copy its signing secret
+   (`whsec_…`) into the secret `STRIPE_WEBHOOK_SECRET`, as the key of step 3:
+
+   ```bash
+   read -rs STRIPE_WEBHOOK_SECRET && export STRIPE_WEBHOOK_SECRET
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'STRIPE_WEBHOOK_SECRET=%s\n' "$STRIPE_WEBHOOK_SECRET")
+   unset STRIPE_WEBHOOK_SECRET
+   ```
+
+   The function `stripe-webhook` grants the credits of a paid session. Until the secret is set, it
+   answers `503 webhook_unavailable`, and Stripe delivers the events again later (for up to 3 days in live mode). It ignores an
+   event whose mode is not `STRIPE_MODE`.
+
+No `VITE_*` variable is needed. Never set `PAYMENT_PROVIDER` on a hosted project: it is for the local
+stack only, where Checkout answers with a simulated session that returns to the application.
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
