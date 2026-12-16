@@ -537,6 +537,14 @@ describe('append-only', () => {
     ['a subscription grant of 6', { source: 'subscription', amount: 6 }],
   ])('%s is accepted', async (_, values) => {
     await rollBackAfter(db, async () => {
+      // The vehicle of an entry exists.
+      if (values.vehicle_id) {
+        await db.query(
+          `insert into public.vehicles (id, user_id, idempotency_key, specs, original_photos)
+          values ($1, $2, gen_random_uuid(), '{}', array['test'])`,
+          [values.vehicle_id, actors.userB.id],
+        )
+      }
       await db.query('set local role service_role')
       await db.query(
         `insert into public.credit_ledger (user_id, amount, source, reason, reference, vehicle_id)

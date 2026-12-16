@@ -154,7 +154,7 @@ describe('the table', () => {
 
   test.each([
     ['an unknown key in specs', `'{"color": "gris"}'`, 'array[$2]'],
-    ['no photo', `'{}'`, `'{}'::text[]`],
+    ['no photo', `'{}'`, 'array_remove(array[$2], $2)'],
     ['7 photos', `'{}'`, 'array[$2, $2, $2, $2, $2, $2, $2]'],
   ])('refuses %s', async (_, specs, photos) => {
     const user = await newUser()
