@@ -12,7 +12,8 @@ const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: FileText, title: 'Annonce prête', text: 'Titre, présentation, points clés, contact.' },
 ]
 
-export function WelcomePage() {
+/** `notice`: a message about what just happened, such as a deleted account. */
+export function WelcomePage({ notice }: { notice?: string }) {
   return (
     <PublicPage
       title="Du parking au showroom en 2 minutes."
@@ -25,6 +26,11 @@ export function WelcomePage() {
       }
       className="justify-start"
     >
+      {notice && (
+        <p role="status" className="mt-4 rounded-xl border p-4 text-sm">
+          {notice}
+        </p>
+      )}
       <p className="mt-4 text-muted-foreground">
         Pour les garages et négociants indépendants&nbsp;: des photos qui vendent et une annonce
         rédigée, sans studio ni rédaction.
