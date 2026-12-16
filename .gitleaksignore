@@ -1,0 +1,2 @@
+# False positive: a fictitious idempotency key (UUID) in a unit test.
+7d729dd0adf8292dd55c3290dcf2dddf68a7f27b:src/lib/vehicle-pack.test.ts:generic-api-key:9
