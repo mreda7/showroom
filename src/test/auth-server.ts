@@ -206,10 +206,10 @@ export const deleteAccountRequests: { owner: string | null; body: unknown }[] = 
 export interface OfferRow {
   id: 'discovery' | 'starter' | 'pro'
   kind: 'pack' | 'subscription'
-  credits: number
+  credits: number | null
   interval: 'month' | 'year' | null
-  amountExclVat: number
-  amountInclVat: number
+  amountExclVat: number | null
+  amountInclVat: number | null
   currency: 'eur'
   available: boolean
 }
