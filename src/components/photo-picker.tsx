@@ -25,7 +25,8 @@ interface PhotoPickerProps {
 const FORMAT = 'Format non pris en charge. Choisissez une photo JPEG, PNG ou WebP.'
 const QUOTA = 'Trop de photos envoyées aujourd’hui. Réessayez demain.'
 
-const FAILURES: Record<PhotoFailure, string> = {
+/** The message of each photo that cannot be prepared. */
+export const PHOTO_FAILURES: Record<PhotoFailure, string> = {
   unsupported: FORMAT,
   heic_undecodable:
     'Votre navigateur ne peut pas lire cette photo HEIC. Choisissez une photo JPEG, PNG ou WebP.',
@@ -132,7 +133,7 @@ export function PhotoPicker({ photos, limit, draftId, userId, onChange }: PhotoP
       if (!isKept(id)) continue
       if (!result.ok) {
         discard(id)
-        setMessage(FAILURES[result.reason])
+        setMessage(PHOTO_FAILURES[result.reason])
         // A fixed text: never the name or a byte of the file.
         if (result.reason === 'unreadable') reportError(new Error('Unreadable photo'))
         continue

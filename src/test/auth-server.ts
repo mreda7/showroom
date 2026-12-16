@@ -362,6 +362,7 @@ export function startAuthServer() {
       // As `fetch`: the signal of the browser ends a request that has no answer yet.
       const signal = init?.signal
       const aborted = new Promise<never>((_, reject) => {
+        if (signal?.aborted) reject(signal.reason as Error)
         signal?.addEventListener('abort', () => {
           reject(signal.reason as Error)
         })
