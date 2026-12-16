@@ -17,7 +17,6 @@ runs:
     - shell: bash
       run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
     # With Storage and the Edge Functions: the tests use buckets and call functions.
-    # With the mailbox: the tests read the emails. The output holds the keys of the stack, and this log
-    # is public: only errors are shown.
+    # With the mailbox: the tests read the emails.
     - shell: bash
-      run: pnpm db:start --exclude studio,postgres-meta,imgproxy,realtime > /dev/null
+      run: tooling/start-local-stack.sh
