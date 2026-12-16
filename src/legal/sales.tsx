@@ -103,9 +103,9 @@ export function Sales({ publisher }: { publisher: Publisher }) {
       </Section>
       <Section title="8. Responsabilité">
         <p>
-          La responsabilité de l’éditeur est celle prévue par les conditions d’utilisation. Elle ne
-          couvre que les dommages directs et prévisibles, dans la limite des sommes payées pour
-          l’offre concernée, sauf faute lourde, dol ou dommage corporel.
+          La responsabilité de l’éditeur est celle prévue à l’article 7 des conditions d’utilisation
+          : chaque partie répond des dommages directs et prévisibles causés par ses manquements,
+          sauf faute lourde, dol ou dommage corporel.
         </p>
         <p>
           Pour une question ou une réclamation sur un achat : <EmailLink email={publisher.email} />.

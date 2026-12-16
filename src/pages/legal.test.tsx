@@ -228,7 +228,7 @@ test('the terms of sale give each condition of the offers', async () => {
       new RegExp(`article ${article}\\b.*\\(source :.*vérifié le .*\\d{4}\\)`, 'i'),
     )
   }
-  expect(textOf(/responsabilité/i)).toMatch(/responsab/i)
+  expect(textOf(/responsabilité/i)).toMatch(/dommages directs.*faute lourde/is)
   expect(textOf(/droit applicable/i)).toMatch(/droit français/i)
 })
 
