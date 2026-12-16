@@ -30,12 +30,12 @@ concurrency:
 # The jobs are here, at the top of the run, so that GitHub groups the jobs of each ticket under its name in the list
 # of jobs. Each ticket, and the update, is a matrix of one entry, so that the graph draws it as one box, titled by its
 # job id (Ticket-1):
-# GitHub titles a box only by a fixed name. Keep the 9 references to the standards at the same version, and the 6
+# GitHub titles a box only by a fixed name. Keep the 10 references to the standards at the same version, and the 6
 # tickets: factory.py plans 6 at most.
 jobs:
   plan:
     name: Planning the tickets
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-plan.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-plan.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: read
@@ -46,15 +46,41 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  # The tickets one after the other.
-  Ticket-1:
-    name: ${{ needs.plan.outputs.name1 }}
+  # A story that resumes first gets the code merged into the default branch since it started, so that its tickets
+  # build on it: conflicts come up now, small, instead of at the end. Nothing to do on a story without a branch, or
+  # already up to date. The tickets wait for it, and none starts if it fails.
+  Update-first:
+    name: Updating from main, first
     needs: plan
     if: needs.plan.outputs.ticket1 != ''
     strategy:
       matrix:
+        branch: [main]
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-update.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      story: ${{ inputs.story }}
+      when: start
+      bot: ${{ vars.FACTORY_APP_SLUG }}
+      client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  # The tickets one after the other.
+  Ticket-1:
+    name: ${{ needs.plan.outputs.name1 }}
+    needs: [plan, Update-first]
+    if: needs.plan.outputs.ticket1 != ''
+    strategy:
+      matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket1)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: write
@@ -71,12 +97,12 @@ jobs:
 
   Ticket-2:
     name: ${{ needs.plan.outputs.name2 }}
-    needs: [plan, Ticket-1]
-    if: ${{ !cancelled() && needs.plan.outputs.ticket2 != '' }}
+    needs: [plan, Update-first, Ticket-1]
+    if: ${{ !cancelled() && needs.Update-first.result == 'success' && needs.plan.outputs.ticket2 != '' }}
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket2)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: write
@@ -93,12 +119,12 @@ jobs:
 
   Ticket-3:
     name: ${{ needs.plan.outputs.name3 }}
-    needs: [plan, Ticket-2]
-    if: ${{ !cancelled() && needs.plan.outputs.ticket3 != '' }}
+    needs: [plan, Update-first, Ticket-2]
+    if: ${{ !cancelled() && needs.Update-first.result == 'success' && needs.plan.outputs.ticket3 != '' }}
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket3)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: write
@@ -115,12 +141,12 @@ jobs:
 
   Ticket-4:
     name: ${{ needs.plan.outputs.name4 }}
-    needs: [plan, Ticket-3]
-    if: ${{ !cancelled() && needs.plan.outputs.ticket4 != '' }}
+    needs: [plan, Update-first, Ticket-3]
+    if: ${{ !cancelled() && needs.Update-first.result == 'success' && needs.plan.outputs.ticket4 != '' }}
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket4)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: write
@@ -137,12 +163,12 @@ jobs:
 
   Ticket-5:
     name: ${{ needs.plan.outputs.name5 }}
-    needs: [plan, Ticket-4]
-    if: ${{ !cancelled() && needs.plan.outputs.ticket5 != '' }}
+    needs: [plan, Update-first, Ticket-4]
+    if: ${{ !cancelled() && needs.Update-first.result == 'success' && needs.plan.outputs.ticket5 != '' }}
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket5)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: write
@@ -159,12 +185,12 @@ jobs:
 
   Ticket-6:
     name: ${{ needs.plan.outputs.name6 }}
-    needs: [plan, Ticket-5]
-    if: ${{ !cancelled() && needs.plan.outputs.ticket6 != '' }}
+    needs: [plan, Update-first, Ticket-5]
+    if: ${{ !cancelled() && needs.Update-first.result == 'success' && needs.plan.outputs.ticket6 != '' }}
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket6)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: write
@@ -188,7 +214,7 @@ jobs:
     strategy:
       matrix:
         branch: [main]
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-update.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-update.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: write
@@ -207,7 +233,7 @@ jobs:
     name: Final pull request
     needs: [plan, Ticket-1, Ticket-2, Ticket-3, Ticket-4, Ticket-5, Ticket-6, Update]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-final.yml@32eb69bb35c3330df969be997dbcbd03e471ebf1 # v0.13.1
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-final.yml@40fb102f74e5d59c2d9d201eebdbc704b74cdbdc # v0.14.0
     permissions:
       contents: read
       pull-requests: read
