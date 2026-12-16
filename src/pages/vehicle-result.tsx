@@ -2,10 +2,12 @@ import { LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
+import { CopyListing } from '@/components/copy-listing'
 import { Page } from '@/components/page'
 import { StepProgress } from '@/components/step-progress'
 import { TextLink } from '@/components/text-link'
 import { Button } from '@/components/ui/button'
+import { VehicleDownloads } from '@/components/vehicle-downloads'
 import { readGarageProfile } from '@/lib/garage'
 import { useUserId } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
@@ -262,6 +264,7 @@ function CompletedPack({ vehicle }: { vehicle: Vehicle }) {
           )
         })}
       </ul>
+      <VehicleDownloads paths={vehicle.generatedPhotos} />
       {photosExpireAt && (
         <p className="text-sm text-muted-foreground">
           {`Photos disponibles jusqu’au ${EXPIRY.format(new Date(photosExpireAt))}`}
@@ -285,6 +288,7 @@ function CompletedPack({ vehicle }: { vehicle: Vehicle }) {
           <Section title="Contact">
             <p>{adCopy.callToAction}</p>
           </Section>
+          <CopyListing adCopy={adCopy} />
         </div>
       )}
       {isPhoneMissing && (
