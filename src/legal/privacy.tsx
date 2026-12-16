@@ -156,6 +156,10 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           </li>
           <li>Empreinte de l’adresse IP de l’essai sans compte : 24 heures, puis suppression.</li>
           <li>
+            Campagne de l’adresse de l’essai sans compte : conservée avec l’essai 24 heures, puis
+            suppression ; seule l’étape « essai » la garde, sans lien avec un compte.
+          </li>
+          <li>
             Photo et aperçu de l’essai sans compte : la photo n’est pas conservée après la création
             de l’aperçu, et l’aperçu est supprimé au bout de 24 heures. Leur conservation chez
             OpenAI et Photoroom est indiquée dans la liste des sous-traitants.
