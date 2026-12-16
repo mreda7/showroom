@@ -148,8 +148,21 @@ test.describe('the subscription', () => {
         response.url().includes('/functions/v1/billing-portal') &&
         response.request().method() === 'POST',
     )
+    const visited: string[] = []
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) visited.push(frame.url())
+    })
     await control(page, 'Gérer mon abonnement').click()
-    expect((await portal).status()).toBe(200)
+    const portalResponse = await portal
+    expect(portalResponse.status()).toBe(200)
+    const { url } = (await portalResponse.json()) as { url: string }
+    const portalUrl = new URL(url).href
+    expect(portalUrl).not.toMatch(VEHICLES_URL)
+    // The browser goes to the portal address, then comes back to the list of vehicles.
+    await expect.poll(() => visited).toContain(portalUrl)
+    await expect
+      .poll(() => visited.slice(visited.indexOf(portalUrl) + 1).some((u) => VEHICLES_URL.test(u)))
+      .toBe(true)
     await expect(page).toHaveURL(VEHICLES_URL)
     await expectNoHorizontalScroll(page)
 
