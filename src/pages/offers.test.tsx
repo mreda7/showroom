@@ -9,6 +9,8 @@ import {
   offerRequests,
   openSession,
   startAuthServer,
+  subscriptionRequests,
+  subscriptionRows,
 } from '@/test/auth-server'
 import { findTitle, open } from '@/test/open'
 
@@ -355,4 +357,72 @@ test('a load error reports only its status and code', async () => {
 
   await screen.findByRole('alert')
   expect(reportError).toHaveBeenCalledWith(new Error('Unreadable offers: 500 unexpected'))
+})
+
+const OPEN_PLANS = offerList({ starter: { available: true }, pro: { available: true } })
+const SUBSCRIBED = 'Abonnement en cours'
+
+test('available plans can be chosen, and open the Checkout of their plan', async () => {
+  server.answerOffers(OPEN_PLANS)
+  await openOffers()
+
+  for (const name of ['Starter', 'Pro']) {
+    expect(within(card(name)).getByRole('button')).toBeEnabled()
+    expect(card(name)).not.toHaveTextContent(SUBSCRIBED)
+  }
+  fireEvent.click(within(card('Pro')).getByRole('button'))
+
+  await waitFor(() => {
+    expect(assign).toHaveBeenCalledWith(CHECKOUT_URL)
+  })
+  expect(checkoutRequests).toEqual([{ owner: 'fictitious-user', body: { offer: 'pro' } }])
+})
+
+test('nothing on the page mentions a priority', async () => {
+  server.answerOffers(OPEN_PLANS)
+  await openOffers()
+
+  expect(screen.getByRole('main')).not.toHaveTextContent(/priorit/i)
+})
+
+test.each(['active', 'past_due', 'incomplete'])(
+  'with a %s subscription, the plans are disabled and say a subscription is running',
+  async (status) => {
+    server.answerOffers(OPEN_PLANS)
+    server.answerSubscriptions(subscriptionRows({ status }))
+    await openOffers()
+
+    for (const name of ['Starter', 'Pro']) {
+      const button = within(card(name)).getByRole('button')
+      expect(button).toBeDisabled()
+      expect(card(name)).toHaveTextContent(SUBSCRIBED)
+    }
+    expect(choose()).toBeEnabled()
+    expect(subscriptionRequests).toHaveLength(1)
+  },
+)
+
+test('with an ended subscription only, the plans can be chosen', async () => {
+  server.answerOffers(OPEN_PLANS)
+  server.answerSubscriptions(subscriptionRows({ status: 'canceled' }))
+  await openOffers()
+
+  expect(within(card('Starter')).getByRole('button')).toBeEnabled()
+})
+
+test('a subscription already running is explained, and the plans are read again', async () => {
+  server.answerOffers(OPEN_PLANS)
+  server.answerCheckout({ status: 409, body: { error: 'already_subscribed' } })
+  await openOffers()
+  server.answerSubscriptions(subscriptionRows())
+
+  fireEvent.click(within(card('Starter')).getByRole('button'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Vous avez déjà un abonnement.')
+  await waitFor(() => {
+    expect(card('Starter')).toHaveTextContent(SUBSCRIBED)
+  })
+  expect(within(card('Pro')).getByRole('button')).toBeDisabled()
+  expect(assign).not.toHaveBeenCalled()
+  expect(reportError).not.toHaveBeenCalled()
 })

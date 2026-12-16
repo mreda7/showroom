@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { reportError } from '@/lib/monitoring'
@@ -6,11 +6,14 @@ import { DRAFT_KEY } from '@/lib/vehicle-draft'
 import {
   ledgerEntry,
   ledgerRequests,
+  offerList,
   openSession,
   profileRequests,
   requests,
   serverCalls,
   startAuthServer,
+  subscriptionRequests,
+  subscriptionRows,
 } from '@/test/auth-server'
 import { findTitle, open } from '@/test/open'
 
@@ -244,4 +247,109 @@ test('the page never reads, changes or clears the draft', async () => {
   }
   expect(touched[3]?.mock.calls.length).toBe(0)
   expect(sessionStorage.getItem(DRAFT_KEY)).toBe(draft)
+})
+
+const SUBSCRIPTION_SESSION = 'cs_test_Sub5cr1pt10n'
+const ACTIVATED = 'Abonnement activé.'
+
+/**
+ * Chooses a plan on the offers page; the simulated Checkout sends the browser back to this page.
+ * `beforeReturn` sets the answers of the server once the offers are left.
+ */
+async function subscribe(plan: 'Starter' | 'Pro', beforeReturn?: () => void) {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  const url = `${window.location.origin}/paiement?session_id=${SUBSCRIPTION_SESSION}`
+  server.answerOffers(offerList({ starter: { available: true }, pro: { available: true } }))
+  server.answerCheckout({ status: 200, body: { url, reused: false } })
+  const router = open('/offres')
+  const offer = await screen.findByRole('region', { name: plan })
+  fireEvent.click(within(offer).getByRole('button'))
+  await waitFor(() => {
+    expect(assign).toHaveBeenCalledWith(url)
+  })
+  // The offers page reads the subscriptions too: only the reads of this page count.
+  subscriptionRequests.length = 0
+  beforeReturn?.()
+  await router.navigate(`/paiement?session_id=${SUBSCRIPTION_SESSION}`)
+  await findTitle(PENDING)
+  await waitFor(() => {
+    expect(subscriptionRequests).toHaveLength(1)
+  })
+  return router
+}
+
+test.each(['Starter', 'Pro'] as const)(
+  'for a %s session, the page reads the subscriptions every 2 s, not the ledger',
+  async (plan) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await subscribe(plan)
+
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(subscriptionRequests).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(subscriptionRequests).toHaveLength(3)
+    expect(ledgerRequests).toHaveLength(0)
+    expect(screen.queryByText(PENDING_TEXT)).not.toBeInTheDocument()
+    expect(screen.queryByText(ACTIVATED)).not.toBeInTheDocument()
+  },
+)
+
+test('once a non-ended subscription exists, the page says it is active, with a link to the vehicles', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await subscribe('Starter', () => {
+    server.answerNextSubscriptions(subscriptionRows(), subscriptionRows({ status: 'canceled' }))
+    server.answerSubscriptions(subscriptionRows({ status: 'active' }))
+  })
+
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(screen.queryByText(ACTIVATED)).not.toBeInTheDocument()
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(await screen.findByText(ACTIVATED)).toBeVisible()
+  expect(screen.getByText(ACTIVATED).closest('[role="status"]')).not.toBeNull()
+  expect(screen.getByRole('link', { name: 'Voir mon abonnement' })).toHaveAttribute(
+    'href',
+    '/vehicules',
+  )
+  expect(screen.queryByText(/packs ajoutés/)).not.toBeInTheDocument()
+  const reads = subscriptionRequests.length
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(subscriptionRequests).toHaveLength(reads)
+})
+
+test('for a subscription, the reads stop after 60 s, and "Vérifier à nouveau" reads again', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await subscribe('Pro')
+
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(await screen.findByText(SLOW)).toBeVisible()
+  const reads = subscriptionRequests.length
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(subscriptionRequests).toHaveLength(reads)
+
+  server.answerSubscriptions(subscriptionRows({ plan: 'pro' }))
+  fireEvent.click(screen.getByRole('button', { name: CHECK_AGAIN }))
+
+  expect(await screen.findByText(ACTIVATED)).toBeVisible()
+})
+
+test('after choosing the Discovery Pack, the page reads the ledger again, not the subscriptions', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign })
+  const url = `${window.location.origin}${ADDRESS}`
+  server.answerCheckout({ status: 200, body: { url, reused: false } })
+  const router = open('/offres')
+  fireEvent.click(await screen.findByRole('button', { name: 'Choisir le Pack Découverte' }))
+  await waitFor(() => {
+    expect(assign).toHaveBeenCalledWith(url)
+  })
+  subscriptionRequests.length = 0
+
+  await router.navigate(ADDRESS)
+
+  await waitFor(() => {
+    expect(ledgerRequests).toHaveLength(1)
+  })
+  expect(screen.getByText(PENDING_TEXT)).toBeVisible()
+  expect(subscriptionRequests).toHaveLength(0)
 })

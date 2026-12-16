@@ -271,6 +271,34 @@ export const ledgerEntry = (amount?: number): Answer => ({
   body: amount === undefined ? [] : [{ amount }],
 })
 
+/** The query of each read of the subscriptions by the browser, in order. */
+export const subscriptionRequests: URLSearchParams[] = []
+
+/** A row of `subscriptions` as the client reads it. Fictitious dates. */
+export interface SubscriptionRow {
+  plan: 'starter' | 'pro'
+  status: string
+  current_period_end: string
+  cancel_at_period_end: boolean
+}
+
+/** The answer of the server to a read of the subscriptions: these rows, newest first. */
+export const subscriptionRows = (...rows: Partial<SubscriptionRow>[]): Answer => ({
+  status: 200,
+  body: rows.map((row) => ({
+    plan: 'starter',
+    status: 'active',
+    current_period_end: '2027-01-16T10:00:00+00:00',
+    cancel_at_period_end: false,
+    ...row,
+  })),
+})
+
+/** The customer portal that the function `billing-portal` opens by default. */
+export const PORTAL_URL = 'https://billing.stripe.com/p/session/test_fictitious'
+/** The owner header and the body of each call of the function `billing-portal`, in order. */
+export const portalRequests: { owner: string | null; body: unknown }[] = []
+
 /** The paths of every Edge Function or `rpc` call of the browser, in order. */
 export const serverCalls: string[] = []
 
@@ -300,6 +328,11 @@ export function startAuthServer() {
   offerRequests.length = 0
   checkoutRequests.length = 0
   ledgerRequests.length = 0
+  subscriptionRequests.length = 0
+  portalRequests.length = 0
+  const subscriptionAnswers: Answer[] = []
+  let subscriptionAnswer = subscriptionRows()
+  let portalAnswer: Answer = { status: 200, body: { url: PORTAL_URL } }
   const ledgerAnswers: Answer[] = []
   let ledgerAnswer = ledgerEntry()
   const offerAnswers: Answer[] = []
@@ -424,6 +457,13 @@ export function startAuthServer() {
       })
       return respond(checkoutAnswer)
     }
+    if (path === '/functions/v1/billing-portal') {
+      portalRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: init?.body ? (JSON.parse(String(init.body)) as unknown) : null,
+      })
+      return respond(portalAnswer)
+    }
     if (path === '/functions/v1/delete-vehicle') {
       deleteVehicleRequests.push(JSON.parse(String(init?.body)) as unknown)
       return respond(deleteVehicleAnswer)
@@ -483,6 +523,10 @@ export function startAuthServer() {
     if (path === '/rest/v1/credit_ledger') {
       ledgerRequests.push({ method: init?.method ?? 'GET', query: url.searchParams })
       return respond(ledgerAnswers.shift() ?? ledgerAnswer)
+    }
+    if (path === '/rest/v1/subscriptions') {
+      subscriptionRequests.push(url.searchParams)
+      return respond(subscriptionAnswers.shift() ?? subscriptionAnswer)
     }
     if (path === '/rest/v1/credit_balances') {
       creditRequests.push(url.searchParams)
@@ -625,6 +669,18 @@ export function startAuthServer() {
     /** The answer of `checkout`. By default, it opens `CHECKOUT_URL`. */
     answerCheckout: (next: Answer) => {
       checkoutAnswer = next
+    },
+    /** The answer to every read of the subscriptions. By default, none. */
+    answerSubscriptions: (next: Answer) => {
+      subscriptionAnswer = next
+    },
+    /** The next reads of the subscriptions get these answers, in order, then the usual one. */
+    answerNextSubscriptions: (...next: Answer[]) => {
+      subscriptionAnswers.push(...next)
+    },
+    /** The answer of `billing-portal`. By default, it opens `PORTAL_URL`. */
+    answerPortal: (next: Answer) => {
+      portalAnswer = next
     },
     /** The answer of `delete-account`. By default, it deletes the account. */
     answerDeleteAccount: (next: Answer) => {
