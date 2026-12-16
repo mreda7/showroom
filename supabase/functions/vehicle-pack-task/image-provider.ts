@@ -1,6 +1,8 @@
-// Turns one photo into a showroom photo. The real provider comes with BON-244 and masking with BON-245:
-// until then, only the simulated provider of the local stack and the tests works.
+// Turns one photo into a showroom photo: Photoroom (image/photoroom.ts), or the simulated provider of
+// the local stack and the tests. Plate masking comes with BON-245: until then, a photo whose plate must
+// be masked is refused before Photoroom, so that no unmasked plate is delivered.
 
+import { createPhotoroomImage } from './image/photoroom.ts'
 import { ProviderError, type Decor, type Usage } from './runner.ts'
 
 export interface ImageInput {
@@ -46,10 +48,25 @@ const unavailable: ImageProcessor = {
   process: () => Promise.reject(new ProviderError('not_configured')),
 }
 
-/** `IMAGE_PROVIDER=simulated` is set on the local stack only; unset means the real provider. */
+/** Photoroom on the photos without masking; BON-245 adds the masking before it. */
+function withoutMasking(photoroom: ImageProcessor): ImageProcessor {
+  return {
+    process: (input) =>
+      input.maskPlate
+        ? Promise.reject(new ProviderError('masking_unavailable'))
+        : photoroom.process(input),
+  }
+}
+
+/**
+ * `IMAGE_PROVIDER=simulated` is set on the local stack only; unset means Photoroom, and not configured
+ * when its key is missing.
+ */
 export function chooseImageProcessor(
   get: (name: string) => string | undefined,
   context: SimulationContext,
 ): ImageProcessor {
-  return get('IMAGE_PROVIDER') === 'simulated' ? simulatedImage(context) : unavailable
+  if (get('IMAGE_PROVIDER') === 'simulated') return simulatedImage(context)
+  const key = get('PHOTOROOM_API_KEY')
+  return key ? withoutMasking(createPhotoroomImage(key)) : unavailable
 }
