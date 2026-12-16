@@ -268,6 +268,29 @@ select vault.create_secret('local-only-vehicle-pack-task', 'vehicle_pack_worker_
 
 Never set `IMAGE_PROVIDER` or `VISION_PROVIDER` on a hosted project: they are for the local stack only.
 
+### 11. Demo
+
+The function `demo-preview` lets a visitor without an account try one photo. It uses the provider keys
+of steps 8 and 10, and answers `503 demo_unavailable` until the project also has these two Edge
+Function secrets:
+
+- `DEMO_IP_SECRET`: the key of the HMAC under which the client IP is stored, at least 32 characters,
+  for example `openssl rand -hex 32`. One per environment. Changing it resets the limits of every IP.
+- `DEMO_DAILY_CAP`: the most demos in a rolling 24 hours, all visitors together. `0` turns the demo
+  off.
+
+Set each one typing it at the prompt, as in step 8:
+
+```bash
+read -rs DEMO_IP_SECRET && export DEMO_IP_SECRET
+read -r DEMO_DAILY_CAP && export DEMO_DAILY_CAP
+pnpm exec supabase secrets set --remote=<project ref> \
+  --env-file <(printf 'DEMO_IP_SECRET=%s\nDEMO_DAILY_CAP=%s\n' "$DEMO_IP_SECRET" "$DEMO_DAILY_CAP")
+unset DEMO_IP_SECRET DEMO_DAILY_CAP
+```
+
+Never set `DEMO_TRUST_TEST_IP` on a hosted project: it lets the client choose its IP.
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes
