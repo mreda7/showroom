@@ -15,12 +15,14 @@ test('the cursor keeps the microseconds of the server, between quotes', () => {
 const row = (
   status: 'processing' | 'completed' | 'failed',
   photos = ['u/v/0.jpg', 'u/v/1.jpg'],
+  photosExpireAt: string | null = null,
 ) => ({
   id: ID,
   title: 'Peugeot 308',
   status,
   created_at: '2026-12-16T10:00:00.123456+00:00',
   generated_photos: photos,
+  photos_expire_at: photosExpireAt,
 })
 
 test.each([
@@ -40,4 +42,23 @@ test.each([
 
 test('a completed vehicle without photo has no thumbnail', () => {
   expect(summarize(row('completed', [])).thumbnailPath).toBeNull()
+})
+
+const EXPIRY = '2027-02-14T10:00:00+00:00'
+
+test('a completed vehicle whose photos expired says "Photos expirées", without a thumbnail', () => {
+  const summary = summarize(row('completed', undefined, EXPIRY), new Date(EXPIRY))
+
+  expect(summary.label).toBe('Photos expirées')
+  expect(summary.thumbnailPath).toBeNull()
+})
+
+test('a completed vehicle before the expiry keeps "Terminé" and its thumbnail', () => {
+  const summary = summarize(
+    row('completed', undefined, EXPIRY),
+    new Date('2027-02-14T09:59:59.999Z'),
+  )
+
+  expect(summary.label).toBe('Terminé')
+  expect(summary.thumbnailPath).toBe('u/v/0.jpg')
 })

@@ -160,6 +160,7 @@ interface ListRow {
   status: 'processing' | 'completed' | 'failed'
   created_at: string
   generated_photos: string[]
+  photos_expire_at: string | null
 }
 
 /** A row of the list of vehicles, as the server gives it: completed, of 16 December 2026. */
@@ -171,6 +172,7 @@ export const listRow = (index: number, values: Partial<ListRow> = {}): ListRow =
     status: 'completed',
     created_at: '2026-12-16T10:00:00.123456+00:00',
     generated_photos: [`${USER.id}/${id}/0.jpg`, `${USER.id}/${id}/1.jpg`],
+    photos_expire_at: null,
     ...values,
   }
 }

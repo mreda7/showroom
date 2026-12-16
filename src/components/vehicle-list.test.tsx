@@ -34,7 +34,8 @@ const COMPLETED = vehicle({
   status: 'completed',
   generated_photos: OUTPUTS,
   ad_copy: AD_COPY,
-  photos_expire_at: '2027-02-14T10:00:00+00:00',
+  // Far ahead: the real clock decides whether the photos expired.
+  photos_expire_at: '2099-02-14T10:00:00+00:00',
 })
 
 let server: ReturnType<typeof startAuthServer>
