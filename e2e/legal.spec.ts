@@ -4,6 +4,7 @@ const DOCUMENTS = [
   ['Conditions d’utilisation', '/conditions'],
   ['Politique de confidentialité', '/confidentialite'],
   ['Mentions légales', '/mentions-legales'],
+  ['Conditions de vente', '/conditions-de-vente'],
 ] as const
 
 test('the links of the welcome page open the legal documents', async ({ page }) => {
