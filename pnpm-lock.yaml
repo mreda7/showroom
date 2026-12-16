@@ -268,8 +268,8 @@ importers:
         specifier: ^17.15.0
         version: 17.15.0
       imagescript:
-        specifier: 4.4.1
-        version: 4.4.1
+        specifier: 4.3.0
+        version: 4.3.0
       jsdom:
         specifier: ^31.2.0
         version: 31.2.0(@noble/hashes@1.8.2)
@@ -2866,8 +2866,8 @@ packages:
     resolution: {integrity: sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==}
     engines: {node: '>= 4'}
 
-  imagescript@4.4.1:
-    resolution: {integrity: sha512-nX15lqTpFyZmrqt7dDhokeOy65RRAr+ywwMeaS0JEVwBtvpH5Znfo8pwj/QoqLepc5CUVEQPOTz09uo9LwARGw==}
+  imagescript@4.3.0:
+    resolution: {integrity: sha512-u57tmsTYERMLRYD0J6ysItQJDLkAnqWhZDQTI7R1xb4y3LE6+pMnKVXIQ+224SPvkoqI96Jkl/5KQQ96F7kaRA==}
     engines: {node: '>=22.13.0'}
 
   imurmurhash@0.1.4:
@@ -6742,7 +6742,7 @@ snapshots:
 
   ignore@7.0.17: {}
 
-  imagescript@4.4.1: {}
+  imagescript@4.3.0: {}
 
   imurmurhash@0.1.4: {}
 
