@@ -1,0 +1,96 @@
+name: Factory CI
+description: >-
+  The checks of the CI, in one place. The CI runs them in its jobs, one group each; the software factory runs them all
+  on each pull request of a ticket, in the run of its story (agentic-engineering-standards, docs/factory.md). The
+  project is installed before: by factory-setup, or by the job of the CI.
+
+inputs:
+  group:
+    description: The checks to run, all (the factory), or those of one job of the CI, checks, integration, e2e or secret-scan
+    required: false
+    default: all
+  screenshots:
+    description: Name of the artifact of the screenshots of the end-to-end tests, which the UI and UX reviewers read
+    required: false
+    default: screenshots
+  range:
+    description: >-
+      Commits to scan for secrets (a git log range). By default, those of the branch that are on no story branch and
+      not on main: a false positive of another branch must not fail this one.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    # Each check runs even after a failed one, so that a failure never hides another.
+    - if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'checks') }}
+      shell: bash
+      run: pnpm lint
+    - if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'checks') }}
+      shell: bash
+      run: pnpm format:check
+    - if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'checks') }}
+      shell: bash
+      run: pnpm typecheck
+    - if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'checks') }}
+      shell: bash
+      run: pnpm test
+    - if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'checks') }}
+      shell: bash
+      run: pnpm build
+
+    # Needs the local Supabase stack, started before.
+    - if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'integration') }}
+      shell: bash
+      run: pnpm test:integration
+
+    # Needs a browser and the local Supabase stack, installed and started by factory-setup.
+    - id: e2e
+      if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'e2e') }}
+      shell: bash
+      run: pnpm test:e2e
+    - if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.screenshots }}
+        path: test-results/*/*.png
+        retention-days: 7
+        overwrite: true
+    # Anyone can download it: the tests only use fictitious data.
+    - if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.screenshots == 'screenshots' && 'playwright-report' || format('playwright-report-{0}', inputs.screenshots) }}
+        path: playwright-report/
+        retention-days: 7
+        overwrite: true
+
+    - id: gitleaks
+      if: ${{ !cancelled() && (inputs.group == 'all' || inputs.group == 'secret-scan') }}
+      name: Install gitleaks
+      shell: bash
+      env:
+        GITLEAKS_VERSION: 8.30.1
+        GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      run: |
+        archive="$RUNNER_TEMP/gitleaks.tar.gz"
+        curl -fsSL --retry 3 -o "$archive" \
+          "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+        echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check
+        tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+    # Needs the whole history (fetch-depth: 0). Without --log-opts, gitleaks scans every branch (git log --all).
+    # The logs are public: print where a leak is, never its value nor the commit author.
+    - if: ${{ !cancelled() && steps.gitleaks.outcome == 'success' }}
+      name: Scan the commits
+      shell: bash
+      env:
+        RANGE: ${{ inputs.range }}
+      run: |
+        range=${RANGE:-"HEAD --not --remotes=origin/story/* origin/main"}
+        report="$RUNNER_TEMP/gitleaks.json"
+        if ! "$RUNNER_TEMP/gitleaks" git --redact --no-banner --report-format json --report-path "$report" \
+          --log-opts="--full-history --diff-filter=tuxdb $range" .; then
+          jq -r '.[] | "\(.RuleID): \(.File):\(.StartLine) in commit \(.Commit)"' "$report"
+          exit 1
+        fi

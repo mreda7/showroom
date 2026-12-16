@@ -29,6 +29,7 @@ Machine settings: `agentic.config.json`.
 | `tooling/`            | Build checks: allow-list of the `VITE_*` variables, and hosts of each environment.     |
 | `vercel.json`         | Build, fallback to `index.html`, and security headers (CSP) of the deployed app.       |
 | `.github/workflows/`  | `ci.yml`, `database.yml`; copied: `agentic-pr-checks.yml` and the `factory*.yml`.      |
+| `.github/actions/`    | `factory-setup` installs the project; `factory-ci` holds the checks of `ci.yml`.       |
 
 ## Commands
 
