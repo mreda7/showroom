@@ -514,3 +514,36 @@ describe('the campaign of the sign-up', () => {
     })
   })
 })
+
+test.each<[string, unknown]>([
+  ['a full campaign', { utm_source: 'salon', utm_medium: 'print', utm_campaign: 'spring-2027' }],
+  ['one key of 64 characters', { utm_source: 'a'.repeat(64) }],
+  ['65 characters', { utm_source: 'a'.repeat(65) }],
+  ['uppercase', { utm_source: 'Salon' }],
+  ['spaces around', { utm_source: ' salon' }],
+  ['a leading -', { utm_source: '-salon' }],
+  ['an @', { utm_source: 'a@b' }],
+  ['a line break at the end', { utm_source: 'salon\n' }],
+  ['a number', { utm_source: 1 }],
+  ['a JSON null value', { utm_source: null }],
+  ['another key', { utm_source: 'salon', utm_term: 'x' }],
+  ['an empty object', {}],
+  ['a list', ['salon']],
+  ['a string', 'salon'],
+  ['a JSON null', null],
+])('the column accepts %s exactly when campaign_of gives it back', async (_case, utm) => {
+  const value = JSON.stringify(utm)
+  const { rows } = await db.query<{ valid: boolean }>(
+    'select public.campaign_of($1::jsonb) is not distinct from $1::jsonb as valid',
+    [value],
+  )
+  const update = rollBackAfter(db, () =>
+    db.query('update public.garage_profiles set utm = $2::jsonb where user_id = $1', [
+      actors.userA.id,
+      value,
+    ]),
+  )
+
+  if (rows[0]?.valid) await expect(update).resolves.toBeDefined()
+  else await expect(update).rejects.toMatchObject({ code: '23514' })
+})
