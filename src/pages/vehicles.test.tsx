@@ -495,11 +495,11 @@ test('an unreadable balance can be read again', async () => {
   expect(within(balanceCard()).queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('the subscription card says that paid offers come soon', async () => {
+test('without a subscription, the subscription card offers the plans, and no offer of the image', async () => {
   await openList()
 
   const card = screen.getByRole('region', { name: 'Abonnement' })
-  expect(within(card).getByText('Les formules payantes arrivent bientôt.')).toBeVisible()
+  expect(await within(card).findByText('Aucun abonnement.')).toBeVisible()
   expect(within(card).queryByRole('button')).not.toBeInTheDocument()
   expect(screen.queryByText(/10 packs offerts/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Offre Découverte/)).not.toBeInTheDocument()
