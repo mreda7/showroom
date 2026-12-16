@@ -126,6 +126,7 @@ export function billingStore(admin: SupabaseClient): BillingStore {
 /** The Checkout store is not used by these events: any call fails the test. */
 export const checkoutStore: Store = {
   ownerOf: () => Promise.reject(new Error('checkout store used')),
+  offerOf: () => Promise.reject(new Error('checkout store used')),
   grant: () => Promise.reject(new Error('checkout store used')),
   close: () => Promise.reject(new Error('checkout store used')),
 }
