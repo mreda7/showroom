@@ -66,8 +66,8 @@ test.describe('the Discovery Pack', () => {
     for (const name of ['Pack Découverte', 'Starter', 'Pro'] as const) {
       await expectPrices(page, name)
     }
-    await expect(offer(page, 'Starter').getByRole('button')).toBeDisabled()
-    await expect(offer(page, 'Pro').getByRole('button')).toBeDisabled()
+    await expect(offer(page, 'Starter').getByRole('button')).toBeEnabled()
+    await expect(offer(page, 'Pro').getByRole('button')).toBeEnabled()
     await expectNoHorizontalScroll(page)
 
     // The return from Checkout, before the webhook: nothing is granted.
