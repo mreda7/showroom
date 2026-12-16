@@ -140,20 +140,21 @@ test('a completed pack shows each photo before and after, and the listing', asyn
 
   expect(await screen.findByText(AVAILABLE)).toBeVisible()
   for (const number of [1, 2]) {
-    const before = await screen.findByRole('img', { name: `Photo ${number} avant` })
-    const after = await screen.findByRole('img', { name: `Photo ${number} après` })
+    const before = await screen.findByRole('img', { name: `Avant : photo ${number}` })
+    const after = await screen.findByRole('img', { name: `Après : photo ${number}` })
     expect(before.getAttribute('src')).toContain('raw-token')
     expect(after.getAttribute('src')).toContain('output-token')
   }
   expect(rawSignRequests).toEqual(ORIGINALS.map((path) => ({ path, expiresIn: 60 })))
   expect(outputSignRequests).toEqual(OUTPUTS.map((path) => ({ path, expiresIn: 60 })))
 
-  const section = (name: string) => screen.getByRole('heading', { level: 2, name }).parentElement
+  // The parts of the listing are named as on the welcome screen and in the acceptance test.
+  const section = (name: string) => screen.getByRole('region', { name })
   expect(section('Titre')).toHaveTextContent(AD_COPY.title)
-  expect(section('Accroche')).toHaveTextContent(AD_COPY.hook)
-  const bullets = within(section('Points forts') as HTMLElement).getAllByRole('listitem')
+  expect(section('Présentation')).toHaveTextContent(AD_COPY.hook)
+  const bullets = within(section('Points clés') as HTMLElement).getAllByRole('listitem')
   expect(bullets.map((item) => item.textContent)).toEqual(AD_COPY.bullets)
-  expect(section('Appel à l’action')).toHaveTextContent(AD_COPY.call_to_action)
+  expect(section('Contact')).toHaveTextContent(AD_COPY.call_to_action)
   // Text only: the markup of the listing is not interpreted.
   expect(document.querySelector('main b')).toBeNull()
   expect(screen.queryByText(PHONE_HINT)).not.toBeInTheDocument()
@@ -196,6 +197,7 @@ test('a failed pack says that the credit is back, with "Réessayer" and a way ou
   await openResult()
 
   expect(await screen.findByText(FAILURE)).toBeVisible()
+  expect(screen.getByText('Votre crédit vous a été rendu.', { exact: true })).toBeVisible()
   expect(retry()).toBeEnabled()
   expect(screen.getByRole('link', { name: OTHER })).toHaveAttribute('href', '/vehicules/nouveau')
   expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
