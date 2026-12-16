@@ -118,20 +118,30 @@ async function insertKnownSet() {
   await account(null, '2090-03-12T09:00:00Z')
 }
 
-const ZERO = {
-  demo_completed: '0',
-  signup_completed: '0',
-  free_pack_generated: '0',
-  checkout_started: '0',
-  pack_purchased: '0',
-  subscription_paid: '0',
-  paid: '0',
-  signup_completed_conversion: null,
-  free_pack_generated_conversion: null,
-  checkout_started_conversion: null,
-  pack_purchased_conversion: null,
-  subscription_paid_conversion: null,
-  paid_conversion: null,
+const STEPS = [
+  'demo_completed',
+  'signup_completed',
+  'free_pack_generated',
+  'checkout_started',
+  'pack_purchased',
+  'subscription_paid',
+  'paid',
+] as const
+
+const NONE = { utm_source: null, utm_medium: null, utm_campaign: null }
+
+/** The rows of one campaign, one per step in the order of `STEPS`: counts, then conversions. */
+function rowsOf(
+  campaign: Campaign | typeof NONE,
+  counts: number[],
+  conversions: (string | null)[],
+): Record<string, unknown>[] {
+  return STEPS.map((step, i) => ({
+    ...campaign,
+    step,
+    count: String(counts[i]),
+    conversion: conversions[i] ?? null,
+  }))
 }
 
 describe('the report', () => {
@@ -140,46 +150,23 @@ describe('the report', () => {
       await insertKnownSet()
 
       expect(await report()).toEqual([
-        {
-          ...ZERO,
-          ...NEWS,
-          signup_completed: '1',
-          checkout_started: '1',
-          // No demo and no free pack: no ratio.
-          free_pack_generated_conversion: '0.0000',
-          pack_purchased_conversion: '0.0000',
-          subscription_paid_conversion: '0.0000',
-          paid_conversion: '0.0000',
-        },
-        {
-          ...SALON,
-          demo_completed: '4',
-          signup_completed: '2',
-          free_pack_generated: '2',
-          checkout_started: '2',
-          pack_purchased: '1',
-          subscription_paid: '1',
-          paid: '2',
-          signup_completed_conversion: '0.5000',
-          free_pack_generated_conversion: '1.0000',
-          checkout_started_conversion: '1.0000',
-          pack_purchased_conversion: '0.5000',
-          subscription_paid_conversion: '0.5000',
-          paid_conversion: '1.0000',
-        },
-        {
-          ...ZERO,
-          utm_source: null,
-          utm_medium: null,
-          utm_campaign: null,
-          demo_completed: '1',
-          signup_completed: '2',
-          free_pack_generated: '1',
-          // A ratio of counts: it may exceed 1.
-          signup_completed_conversion: '2.0000',
-          free_pack_generated_conversion: '0.5000',
-          checkout_started_conversion: '0.0000',
-        },
+        // No demo and no free pack: no ratio after them.
+        ...rowsOf(
+          NEWS,
+          [0, 1, 0, 1, 0, 0, 0],
+          [null, null, '0.0000', null, '0.0000', '0.0000', '0.0000'],
+        ),
+        ...rowsOf(
+          SALON,
+          [4, 2, 2, 2, 1, 1, 2],
+          [null, '0.5000', '1.0000', '1.0000', '0.5000', '0.5000', '1.0000'],
+        ),
+        // A ratio of counts: it may exceed 1.
+        ...rowsOf(
+          NONE,
+          [1, 2, 1, 0, 0, 0, 0],
+          [null, '2.0000', '0.5000', '0.0000', null, null, null],
+        ),
       ])
     })
   })
@@ -188,19 +175,16 @@ describe('the report', () => {
     await rollBackAfter(db, async () => {
       await insertKnownSet()
 
-      const salon = (await report(SINCE, UNTIL, '36 hours')).find(
+      const salon = (await report(SINCE, UNTIL, '36 hours')).filter(
         (row) => row.utm_campaign === SALON.utm_campaign,
       )
-      expect(salon).toMatchObject({
-        signup_completed: '2',
-        free_pack_generated: '2',
-        checkout_started: '1',
-        pack_purchased: '1',
-        subscription_paid: '0',
-        paid: '1',
-        checkout_started_conversion: '0.5000',
-        paid_conversion: '1.0000',
-      })
+      expect(salon).toEqual(
+        rowsOf(
+          SALON,
+          [4, 2, 2, 1, 1, 0, 1],
+          [null, '0.5000', '1.0000', '0.5000', '1.0000', '0.0000', '1.0000'],
+        ),
+      )
     })
   })
 
@@ -210,9 +194,9 @@ describe('the report', () => {
       await account(NEWS, '2090-03-11T09:00:00Z')
       await db.query('delete from auth.users where id = $1', [id])
 
-      expect(await report()).toEqual([
-        { ...ZERO, ...NEWS, signup_completed: '1', free_pack_generated_conversion: '0.0000' },
-      ])
+      expect(await report()).toEqual(
+        rowsOf(NEWS, [0, 1, 0, 0, 0, 0, 0], [null, null, '0.0000', null, null, null, null]),
+      )
     })
   })
 
