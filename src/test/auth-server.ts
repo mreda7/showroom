@@ -211,6 +211,9 @@ interface DemoRequest {
 /** What the browser sent to the function `demo-preview`, in order. */
 export const demoRequests: DemoRequest[] = []
 
+/** The query string and every header of each call of `demo-preview`, in order. */
+export const demoCalls: { query: string; headers: Record<string, string> }[] = []
+
 /** The 60 s signed URL of the watermarked preview, as `demo-preview` gives it. */
 export const DEMO_PREVIEW_URL =
   'https://project.example.test/storage/v1/object/sign/demo-previews/demo/attempt.jpg?token=demo-token'
@@ -339,6 +342,7 @@ export function startAuthServer() {
   deleteVehicleRequests.length = 0
   deleteAccountRequests.length = 0
   demoRequests.length = 0
+  demoCalls.length = 0
   let demoAnswer: Answer = { status: 200, body: { previewUrl: DEMO_PREVIEW_URL } }
   let heldDemo: Promise<void> | undefined
   offerRequests.length = 0
@@ -468,6 +472,10 @@ export function startAuthServer() {
         type: new Headers(init?.headers).get('Content-Type'),
         decor: new Headers(init?.headers).get('X-Demo-Decor'),
         size: body instanceof Blob ? body.size : -1,
+      })
+      demoCalls.push({
+        query: url.search,
+        headers: Object.fromEntries(new Headers(init?.headers).entries()),
       })
       // As `fetch`: the signal of the browser ends a request that has no answer yet.
       const signal = init?.signal

@@ -1,7 +1,13 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { DEMO_PREVIEW_URL, demoRequests, openSession, startAuthServer } from '@/test/auth-server'
+import {
+  DEMO_PREVIEW_URL,
+  demoCalls,
+  demoRequests,
+  openSession,
+  startAuthServer,
+} from '@/test/auth-server'
 import { findTitle, open } from '@/test/open'
 import { jpeg, stubPhotoBrowser } from '@/test/photos'
 
@@ -42,15 +48,15 @@ async function choose(file: File) {
   })
 }
 
-async function openDemo() {
-  const router = open('/essai')
+async function openDemo(address = '/essai') {
+  const router = open(address)
   expect(await findTitle(TITLE)).toBeVisible()
   return router
 }
 
 /** Opens the demo, chooses a photo and "Studio Clair", and sends them. */
-async function send() {
-  const router = await openDemo()
+async function send(address?: string) {
+  const router = await openDemo(address)
   await choose(jpeg())
   fireEvent.click(screen.getByRole('radio', { name: 'Studio Clair' }))
   fireEvent.click(createButton())
@@ -269,3 +275,32 @@ test.each([400, 413, 415, 422])(
     expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
   },
 )
+
+describe('the campaign of the address', () => {
+  test('only its valid values go to the function, as query parameters', async () => {
+    await send(
+      '/essai?utm_source=Salon&utm_medium=bad%20value&utm_campaign=Stand-B12&utm_term=used+car&gclid=abc',
+    )
+    expect(await findTitle('Votre aperçu')).toBeVisible()
+
+    expect(demoCalls).toHaveLength(1)
+    const [call] = demoCalls
+    expect(call?.query).toBe('?utm_source=salon&utm_campaign=stand-b12')
+    // Never in a header, nor in the body: the body is the photo alone.
+    const headers = JSON.stringify(call?.headers).toLowerCase()
+    for (const value of ['salon', 'stand-b12', 'utm']) expect(headers).not.toContain(value)
+    expect(demoRequests).toEqual([
+      { type: 'image/jpeg', decor: 'bright_studio', size: expect.any(Number) as number },
+    ])
+  })
+
+  test.each([
+    ['without a campaign', '/essai'],
+    ['with invalid values only', '/essai?utm_source=%40x&utm_medium=bad%20value'],
+  ])('%s, the call is unchanged', async (_case, address) => {
+    await send(address)
+    expect(await findTitle('Votre aperçu')).toBeVisible()
+
+    expect(demoCalls.map(({ query }) => query)).toEqual([''])
+  })
+})

@@ -1,7 +1,10 @@
 import type { User } from '@supabase/supabase-js'
 import type { Client } from 'pg'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 
+import { ipHmac, normalizeIp } from '../../supabase/functions/demo-preview/client-ip.ts'
+import { type Generate, handleDemo } from '../../supabase/functions/demo-preview/demo.ts'
+import { createDemoStore } from '../../supabase/functions/demo-preview/store.ts'
 import { createTestActors, type TestActors } from './support/actors'
 import { openDatabase, rollBackAfter } from './support/database'
 import { findUnsafeObjects } from './support/guard'
@@ -17,6 +20,7 @@ interface Event {
 let db: Client
 let actors: TestActors
 const createdIds: string[] = []
+const demoHmacs: string[] = []
 
 beforeAll(async () => {
   db = await openDatabase()
@@ -24,6 +28,16 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  // The demos of the handler tests, and their events.
+  const { rows } = await db.query<{ id: string }>(
+    'delete from public.demo_attempts where ip_hmac = any($1) returning id',
+    [demoHmacs],
+  )
+  await db.query('delete from public.events where reference = any($1)', [
+    rows.map(({ id }) => `demo_completed:${id}`),
+  ])
+  if (rows.length > 0)
+    await actors.admin.storage.from('demo').remove(rows.map(({ id }) => `${id}.jpg`))
   // The events of a deleted account stay: these ones are removed first.
   await db.query('delete from public.events where user_id = any($1::uuid[])', [createdIds])
   for (const id of createdIds) await actors.admin.auth.admin.deleteUser(id)
@@ -330,6 +344,242 @@ describe('subscription_paid', () => {
         },
       ])
     })
+  })
+})
+
+// Made-up values of a campaign, in the address of the demo.
+const SALON = { utm_source: 'salon', utm_medium: 'print', utm_campaign: 'stand-b12' }
+
+/** A demo attempt in progress, inserted as `postgres`. */
+async function insertAttempt(campaign: unknown = null): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    `insert into public.demo_attempts (ip_hmac, campaign)
+    values (md5(random()::text) || md5(random()::text), $1)
+    returning id`,
+    [campaign === null ? null : JSON.stringify(campaign)],
+  )
+  const id = rows[0]?.id
+  if (!id) throw new Error('No attempt was inserted')
+  return id
+}
+
+async function demoEvents(attemptId: string): Promise<Event[]> {
+  const { rows } = await db.query<Event>(
+    `select name, user_id, reference, properties from public.events where reference = $1`,
+    [`demo_completed:${attemptId}`],
+  )
+  return rows
+}
+
+describe('demo_completed', () => {
+  test('is recorded when a demo succeeds, with the campaign of its address, once', async () => {
+    await rollBackAfter(db, async () => {
+      const id = await insertAttempt(SALON)
+      await db.query(`update public.demo_attempts set status = 'succeeded' where id = $1`, [id])
+      await db.query(`update public.demo_attempts set status = 'succeeded' where id = $1`, [id])
+
+      expect(await demoEvents(id)).toEqual([
+        {
+          name: 'demo_completed',
+          user_id: null,
+          reference: `demo_completed:${id}`,
+          properties: { campaign: SALON },
+        },
+      ])
+    })
+  })
+
+  test('without a campaign, its properties are empty', async () => {
+    await rollBackAfter(db, async () => {
+      const id = await insertAttempt()
+      await db.query(`update public.demo_attempts set status = 'succeeded' where id = $1`, [id])
+
+      expect((await demoEvents(id)).map(({ properties }) => properties)).toEqual([{}])
+    })
+  })
+
+  test('a failed demo records nothing', async () => {
+    await rollBackAfter(db, async () => {
+      const id = await insertAttempt(SALON)
+      await db.query(`update public.demo_attempts set status = 'failed' where id = $1`, [id])
+
+      expect(await demoEvents(id)).toEqual([])
+    })
+  })
+
+  test('a demo still succeeds when the event cannot be written', async () => {
+    await rollBackAfter(db, async () => {
+      await db.query(
+        `alter table public.events add constraint events_test_broken
+        check (name <> 'demo_completed') not valid`,
+      )
+      const id = await insertAttempt(SALON)
+      const { rowCount } = await db.query(
+        `update public.demo_attempts set status = 'succeeded' where id = $1`,
+        [id],
+      )
+
+      expect(rowCount).toBe(1)
+      expect(await demoEvents(id)).toEqual([])
+    })
+  })
+
+  test.each([
+    ['an upper-case value', { utm_source: 'Salon' }],
+    ['another key', { utm_source: 'salon', utm_term: 'car' }],
+    ['an empty object', {}],
+    ['a text', 'salon'],
+  ])('the campaign column refuses %s', async (_case, campaign) => {
+    await rollBackAfter(db, async () => {
+      await expect(insertAttempt(campaign)).rejects.toMatchObject({ code: '23514' })
+    })
+  })
+
+  test('the campaign is purged with its attempt', async () => {
+    await rollBackAfter(db, async () => {
+      const id = await insertAttempt(SALON)
+      await db.query(
+        `update public.demo_attempts set created_at = now() - interval '25 hours' where id = $1`,
+        [id],
+      )
+      await db.query('select public.purge_demo_attempts()')
+
+      const { rows } = await db.query('select from public.demo_attempts where id = $1', [id])
+      expect(rows).toEqual([])
+    })
+  })
+})
+
+describe('the campaign of a demo, through demo-preview', () => {
+  // Local-only values, as in demo-preview.test.ts.
+  const SECRET = 'local-only-funnel-events-demo-test-secret' // gitleaks:allow
+  const ENV: Record<string, string> = {
+    DEMO_IP_SECRET: SECRET,
+    DEMO_DAILY_CAP: '100000',
+    DEMO_TRUST_TEST_IP: 'true',
+    IMAGE_PROVIDER: 'simulated',
+    VISION_PROVIDER: 'simulated',
+    SUPABASE_URL: 'http://kong:8000',
+  }
+  const PREVIEW = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
+
+  /** A minimal baseline JPEG of 64 × 48 pixels, without metadata. */
+  function jpeg(): Uint8Array {
+    const be16 = (value: number) => [value >> 8, value & 0xff]
+    const segment = (marker: number, data: number[]) => [
+      0xff,
+      marker,
+      ...be16(data.length + 2),
+      ...data,
+    ]
+    return new Uint8Array([
+      0xff,
+      0xd8,
+      ...segment(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]),
+      ...segment(0xc0, [8, ...be16(48), ...be16(64), 1, 1, 0x11, 0]),
+      ...segment(0xda, [1, 1, 0, 0, 63, 0]),
+      0x12,
+      0x34,
+      0xff,
+      0xd9,
+    ])
+  }
+
+  /** A new IPv6 address in the documentation range: one new visitor per call. */
+  function newIp(): string {
+    const [a = 0, b = 0] = crypto.getRandomValues(new Uint16Array(2))
+    return `2001:db8:${a.toString(16)}:${b.toString(16)}::1`
+  }
+
+  async function hmacOf(ip: string): Promise<string> {
+    const normalized = normalizeIp(ip)
+    if (!normalized) throw new Error('not an address')
+    const hmac = await ipHmac(normalized, SECRET)
+    demoHmacs.push(hmac)
+    return hmac
+  }
+
+  /** A demo sent from `ip` with `query`, through the handler and the real store. */
+  async function sendDemo(ip: string, query: string): Promise<Response> {
+    const request = new Request(`https://functions.example.test/demo-preview${query}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'image/jpeg',
+        'X-Demo-Decor': 'bright_studio',
+        'X-Demo-Test-Ip': ip,
+      },
+      body: jpeg(),
+    })
+    const generate = vi.fn<Generate>(async () => PREVIEW)
+    return handleDemo(request, {
+      store: createDemoStore(actors.admin),
+      generate,
+      get: (name) => ENV[name],
+    })
+  }
+
+  async function attemptOf(ip: string): Promise<{ id: string; campaign: unknown }> {
+    const { rows } = await db.query<{ id: string; campaign: unknown }>(
+      'select id, campaign from public.demo_attempts where ip_hmac = $1',
+      [await hmacOf(ip)],
+    )
+    const attempt = rows[0]
+    if (!attempt || rows.length !== 1) throw new Error('Not one attempt')
+    return attempt
+  }
+
+  test('keeps the valid values, drops the others, and records them in demo_completed', async () => {
+    const lines: string[] = []
+    for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        lines.push(args.map(String).join(' '))
+      })
+    }
+    const ip = newIp()
+
+    const response = await sendDemo(
+      ip,
+      '?utm_source=Salon&utm_medium=bad%20value&utm_campaign=Stand-B12&utm_term=car',
+    )
+    vi.restoreAllMocks()
+
+    expect(response.status).toBe(200)
+    const attempt = await attemptOf(ip)
+    const campaign = { utm_source: 'salon', utm_campaign: 'stand-b12' }
+    expect(attempt.campaign).toEqual(campaign)
+    expect((await demoEvents(attempt.id)).map(({ properties }) => properties)).toEqual([
+      { campaign },
+    ])
+    const logs = lines.join('\n').toLowerCase()
+    for (const value of ['salon', 'stand-b12', 'bad value', 'utm']) {
+      expect(logs).not.toContain(value)
+    }
+  })
+
+  test.each([
+    ['without values', ''],
+    ['with invalid values only', '?utm_source=%40x&utm_medium=bad%20value'],
+  ])('%s, the demo is served without a campaign', async (_case, query) => {
+    const ip = newIp()
+
+    const response = await sendDemo(ip, query)
+
+    expect(response.status).toBe(200)
+    const attempt = await attemptOf(ip)
+    expect(attempt.campaign).toBeNull()
+    expect((await demoEvents(attempt.id)).map(({ properties }) => properties)).toEqual([{}])
+  })
+
+  test('the event of a demo holds no IP address or its hash', async () => {
+    const ip = newIp()
+
+    await sendDemo(ip, '?utm_source=salon')
+
+    const hmac = await hmacOf(ip)
+    const text = JSON.stringify(await demoEvents((await attemptOf(ip)).id))
+    expect(text).toContain('demo_completed')
+    expect(text).not.toContain(ip)
+    expect(text).not.toContain(hmac)
   })
 })
 
