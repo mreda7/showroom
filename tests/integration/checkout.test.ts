@@ -160,6 +160,10 @@ function fakePayments(overrides: Partial<Payments> = {}) {
       const session = sessions.get(id)
       return session ?? { status: 'expired', url: null }
     },
+    // These tests buy Discovery: the customer has no subscription in the provider.
+    async hasSubscription() {
+      return false
+    },
     ...overrides,
   }
   return { payments, calls, sessions }
