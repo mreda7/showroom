@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router'
 
 import { BalanceCard } from '@/components/balance-card'
+import { DeleteAccountButton } from '@/components/delete-account-button'
 import type { DeletedState } from '@/components/delete-vehicle-button'
 import { GarageProfileForm } from '@/components/garage-profile-form'
 import { LogoutButton } from '@/components/logout-button'
@@ -23,6 +24,7 @@ export function VehiclesPage() {
       <GarageProfileForm />
       <SubscriptionCard />
       <LogoutButton className="mt-8" />
+      <DeleteAccountButton />
     </Page>
   )
 }

@@ -57,7 +57,7 @@ test.describe('the control of the data of a garage', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('the photos expire: the files are deleted, the vehicle and its listing stay', async ({
+  test('the photos expire: the files are deleted, the vehicle and its listing stay', async ({
     accounts,
     page,
     vehicles,
@@ -125,7 +125,7 @@ test.describe('the control of the data of a garage', () => {
   })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a dealer deletes a vehicle, with its files, and keeps the others', async ({
+  test('a dealer deletes a vehicle, with its files, and keeps the others', async ({
     accounts,
     page,
     vehicles,
@@ -187,7 +187,7 @@ test.describe('the control of the data of a garage', () => {
   })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a dealer deletes the account, with its files, and the ledger keeps anonymous entries', async ({
+  test('a dealer deletes the account, with its files, and the ledger keeps anonymous entries', async ({
     accounts,
     page,
     vehicles,
