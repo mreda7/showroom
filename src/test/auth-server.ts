@@ -214,6 +214,7 @@ export const demoRequests: DemoRequest[] = []
 /** The 60 s signed URL of the watermarked preview, as `demo-preview` gives it. */
 export const DEMO_PREVIEW_URL =
   'https://project.example.test/storage/v1/object/sign/demo-previews/demo/attempt.jpg?token=demo-token'
+
 /** An offer as the function `offers` gives it. The amounts are fictitious, in cents. */
 export interface OfferRow {
   id: 'discovery' | 'starter' | 'pro'
@@ -478,6 +479,7 @@ export function startAuthServer() {
       })
       if (heldDemo) await Promise.race([heldDemo, aborted])
       return Promise.race([respond(demoAnswer), aborted])
+    }
     if (path === '/functions/v1/offers') {
       offerRequests.push(init?.method ?? 'GET')
       return respond(offerAnswers.shift() ?? offerAnswer)
@@ -696,6 +698,7 @@ export function startAuthServer() {
         heldDemo = undefined
         release()
       }
+    },
     /** The answer of `offers`. By default, the fictitious offers. */
     answerOffers: (next: Answer) => {
       offerAnswer = next
