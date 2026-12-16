@@ -133,6 +133,7 @@ interface VehicleRow {
   generated_photos: string[]
   ad_copy: { title: string; hook: string; bullets: string[]; call_to_action: string } | null
   photos_expire_at: string | null
+  created_at: string
 }
 
 /** The answer of the server to a read of the vehicle: one row, processing unless told otherwise. */
@@ -147,6 +148,7 @@ export const vehicle = (values: Partial<VehicleRow> = {}): Answer => ({
       generated_photos: [],
       ad_copy: null,
       photos_expire_at: null,
+      created_at: '2026-12-16T10:00:00.123456+00:00',
       ...values,
     },
   ],
