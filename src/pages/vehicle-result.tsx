@@ -1,6 +1,6 @@
-import { LoaderCircle } from 'lucide-react'
+import { ArrowLeft, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 
 import { CopyListing } from '@/components/copy-listing'
 import { Page } from '@/components/page'
@@ -13,6 +13,7 @@ import { useUserId } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
 import {
   explainStart,
+  formatDay,
   readVehicle,
   signPackPhoto,
   startVehiclePack,
@@ -32,8 +33,6 @@ const LOST =
 const UNREADABLE = 'Impossible d’afficher l’état de la génération pour le moment.'
 const NOT_FOUND = 'Véhicule introuvable.'
 const PHONE_HINT = 'Ajoutez votre numéro de téléphone à votre profil pour l’inclure dans l’annonce.'
-
-const EXPIRY = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' })
 
 /** `missing` for a wrong address and for a vehicle that the user cannot read, alike. */
 type Shown = Vehicle | 'missing' | undefined
@@ -109,6 +108,17 @@ function useVehicle(id: string): {
   return { vehicle, lost, unreadable, retry }
 }
 
+/** Back to the list, first in reading order. */
+const BACK = (
+  <Link
+    to="/vehicules"
+    className="-ml-2 inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+  >
+    <ArrowLeft aria-hidden className="size-4" />
+    Mes véhicules
+  </Link>
+)
+
 function VehicleResult({ id }: { id: string }) {
   const { vehicle, lost, unreadable, retry } = useVehicle(id)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -125,7 +135,7 @@ function VehicleResult({ id }: { id: string }) {
 
   if (vehicle === 'missing') {
     return (
-      <Page title="Résultat" headingRef={heading}>
+      <Page title="Résultat" header={BACK} headingRef={heading}>
         <p role="status">{NOT_FOUND}</p>
         <TextLink to="/vehicules/nouveau">Préparer un véhicule</TextLink>
       </Page>
@@ -133,7 +143,16 @@ function VehicleResult({ id }: { id: string }) {
   }
 
   return (
-    <Page title="Résultat" header={<StepProgress step={3} of={3} />} headingRef={heading}>
+    <Page
+      title="Résultat"
+      header={
+        <>
+          {BACK}
+          <StepProgress step={3} of={3} />
+        </>
+      }
+      headingRef={heading}
+    >
       <p className="text-muted-foreground">{vehicle?.title ?? 'Véhicule'}</p>
       {unreadable && view === 'processing' && (
         <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border p-4 text-sm">
@@ -267,7 +286,7 @@ function CompletedPack({ vehicle }: { vehicle: Vehicle }) {
       <VehicleDownloads paths={vehicle.generatedPhotos} />
       {photosExpireAt && (
         <p className="text-sm text-muted-foreground">
-          {`Photos disponibles jusqu’au ${EXPIRY.format(new Date(photosExpireAt))}`}
+          {`Photos disponibles jusqu’au ${formatDay(photosExpireAt)}`}
         </p>
       )}
       {adCopy && (
