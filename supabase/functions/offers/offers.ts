@@ -1,13 +1,13 @@
 // Lists the offers with their prices, read from Stripe: the repository holds no price. Each Price is
 // checked by the catalogue of `_shared/payments.ts`, then its amount is shown excl. and incl. VAT.
 
-import { checkPrice, type Offer } from '../_shared/payments.ts'
+import { checkPrice, type Offer, vatAmounts } from '../_shared/payments.ts'
 import type { StripePrice } from '../_shared/stripe.ts'
+
+export { FRANCE_VAT_RATE, vatAmounts } from '../_shared/payments.ts'
 
 /** A Stripe Price with the fields that only this function reads. */
 export interface ListedPrice extends StripePrice {
-  /** `inclusive`, `exclusive` or `unspecified`: anything but `inclusive` counts as exclusive. */
-  tax_behavior?: string | null
   recurring?: { interval: string } | null
 }
 
@@ -23,13 +23,6 @@ export interface Store {
   /** Whether the user has a `complete` Discovery Checkout. */
   discoveryBought(userId: string): Promise<boolean>
 }
-
-/**
- * The French standard VAT rate: article 278 of the French tax code (Code général des impôts), on
- * Légifrance, "Le taux normal de la taxe sur la valeur ajoutée est fixé à 20 %", in force since
- * 2014-01-01. Checked 2026-12-16 against that text, not on the site: the VAT advice confirms it.
- */
-export const FRANCE_VAT_RATE = 0.2
 
 const OFFERS: readonly Offer[] = ['discovery', 'starter', 'pro']
 /** Subscriptions open with M4-US2. */
@@ -94,26 +87,6 @@ async function listPrices(prices: Prices): Promise<ListedPrice[]> {
   } finally {
     clearTimeout(timer)
   }
-}
-
-/** `numerator / denominator` rounded half-up, for non-negative integers: no floating point error. */
-const divideHalfUp = (numerator: number, denominator: number) =>
-  Math.floor((2 * numerator + denominator) / (2 * denominator))
-
-/** The amounts in cents. The rate goes through basis points, so the arithmetic stays exact. */
-export function vatAmounts(
-  unitAmount: number,
-  taxBehavior: ListedPrice['tax_behavior'],
-): { amountExclVat: number; amountInclVat: number } {
-  const base = 10_000
-  const withVat = base + Math.round(FRANCE_VAT_RATE * base)
-  if (taxBehavior === 'inclusive') {
-    return {
-      amountExclVat: divideHalfUp(unitAmount * base, withVat),
-      amountInclVat: unitAmount,
-    }
-  }
-  return { amountExclVat: unitAmount, amountInclVat: divideHalfUp(unitAmount * withVat, base) }
 }
 
 /** The view of an offer, or `Unavailable` when its Price is missing or outside the contract. */

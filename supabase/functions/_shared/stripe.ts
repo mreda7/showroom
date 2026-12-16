@@ -1,5 +1,5 @@
 // A small Stripe client over `fetch`: form-encoded requests, a pinned API version, and idempotency keys
-// on creations. Only the calls of Checkout are here.
+// on creations. Only the calls of Checkout and of the webhook are here.
 //
 // Parameter names checked on 2026-12-16 against the API reference:
 // - version and form encoding: https://docs.stripe.com/api/checkout/sessions/create (`Stripe-Version`);
@@ -9,7 +9,9 @@
 //   `tax_id_collection[enabled]`, `customer_update[name|address]`, `success_url`, `cancel_url`);
 //   https://docs.stripe.com/api/checkout/sessions/retrieve (`status`, `url`, `expires_at`);
 // - customer: https://docs.stripe.com/api/customers/create (`metadata`);
-// - prices: https://docs.stripe.com/api/prices/list (`lookup_keys[]`, `active`; `type`, `currency`).
+// - prices: https://docs.stripe.com/api/prices/list (`lookup_keys[]`, `active`; `type`, `currency`,
+//   `tax_behavior`);
+// - subscription: https://docs.stripe.com/api/subscriptions/retrieve.
 
 const API = 'https://api.stripe.com/v1'
 export const STRIPE_VERSION = '2026-11-18.endive'
@@ -25,6 +27,8 @@ export interface StripePrice {
   lookup_key: string | null
   /** In cents. */
   unit_amount: number | null
+  /** `inclusive`, `exclusive` or `unspecified`: anything but `inclusive` counts as exclusive. */
+  tax_behavior?: string | null
   metadata: Record<string, string>
 }
 
@@ -85,8 +89,14 @@ export function sessionParams(input: SessionInput): Params {
   }
 }
 
+/** The real API also reads subscriptions again, for the webhook. */
+export interface StripeClient extends StripeApi {
+  /** The subscription as Stripe holds it now: its fields are checked by the caller. */
+  retrieveSubscription(id: string): Promise<unknown>
+}
+
 /** Throws an `Error` whose message is `stripe_status_<code>`: never the body, which may hold data. */
-export function createStripe(key: string): StripeApi {
+export function createStripe(key: string): StripeClient {
   async function call<T>(
     method: 'GET' | 'POST',
     path: string,
@@ -137,6 +147,10 @@ export function createStripe(key: string): StripeApi {
     async retrieveSession(id) {
       const path = `/checkout/sessions/${encodeURIComponent(id)}`
       return await call<StripeSession>('GET', path, new URLSearchParams())
+    },
+    async retrieveSubscription(id) {
+      const path = `/subscriptions/${encodeURIComponent(id)}`
+      return await call<unknown>('GET', path, new URLSearchParams())
     },
   }
 }
