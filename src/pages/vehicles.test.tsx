@@ -100,7 +100,8 @@ test('while the profile is read, no field shows', async () => {
   await vi.waitFor(() => expect(reads()).toHaveLength(2))
 
   expect(screen.getByRole('heading', { level: 2, name: 'Profil garage' })).toBeVisible()
-  expect(screen.getByText('Chargement…')).toBeInTheDocument()
+  const section = screen.getByRole('region', { name: 'Profil garage' })
+  expect(within(section).getByText('Chargement…')).toBeInTheDocument()
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument()
 })
