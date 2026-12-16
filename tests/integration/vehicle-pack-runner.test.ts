@@ -483,19 +483,21 @@ describe('completion, sweep and late results', () => {
     )
   }
 
-  /** Resolves once `on` waits for a lock that `db` holds. */
-  async function waitForLock(on: Client) {
-    const { rows } = await on.query<{ pid: number }>('select pg_backend_pid() as pid')
-    const pid = rows[0]?.pid
+  /**
+   * Resolves once the backend `pid` waits for a lock that `db` holds. It reads `pg_locks`, which is not
+   * cached for the open transaction of `db` like `pg_stat_activity`, and never asks the waiting
+   * connection, which answers nothing until the lock is released.
+   */
+  async function waitForLock(pid: number) {
     await expect
       .poll(async () => {
         const { rows: waiting } = await db.query(
-          `select 1 from pg_stat_activity where pid = $1 and wait_event_type = 'Lock'`,
+          'select 1 from pg_locks where pid = $1 and not granted',
           [pid],
         )
         return waiting.length
       })
-      .toBe(1)
+      .toBeGreaterThan(0)
   }
 
   /** Runs `first` in an open transaction of `db`, then `second` on another connection, then commits. */
@@ -515,7 +517,7 @@ describe('completion, sweep and late results', () => {
     }
     const pending = second(other)
     try {
-      await waitForLock(other)
+      await waitForLock(otherPid.pid)
     } finally {
       await db.query('commit')
     }
