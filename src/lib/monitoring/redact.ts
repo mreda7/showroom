@@ -80,6 +80,7 @@ export function redactText(text: string): string {
 const APP_WORDS = new Set([
   'assets',
   'conditions',
+  'conditions-de-vente',
   'confidentialite',
   'confirmation',
   'connexion',
