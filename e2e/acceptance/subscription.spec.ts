@@ -49,7 +49,7 @@ async function openVehicles(page: Page, balance: number) {
 
 test.describe('the subscription', () => {
   // Locked: the last ticket of the story (M4-US2-T5) turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a dealer subscribes, sees the plan, renews, fails a payment and cancels', async ({
+  test('a dealer subscribes, sees the plan, renews, fails a payment and cancels', async ({
     dealer,
     page,
   }) => {
