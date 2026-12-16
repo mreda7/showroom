@@ -25,6 +25,15 @@ export interface VehicleDetails {
   notes: string
 }
 
+/** The suggestion of make and model from the first photo: requested once per draft. */
+export interface Prefill {
+  status: 'requested' | 'done'
+  /** The value put in an empty field; the field shows it as a suggestion until edited. */
+  suggested?: string
+  /** The user edited "Marque & Modèle": a later suggestion is discarded. */
+  touched: boolean
+}
+
 export interface VehicleDraft {
   version: 1
   userId: string
@@ -37,7 +46,12 @@ export interface VehicleDraft {
   decor: Decor
   maskPlate: boolean
   details: VehicleDetails
+  /** Absent until step 2 asks for a suggestion. */
+  prefill?: Prefill
 }
+
+/** Values to merge into the draft, or a function of the latest draft that gives them. */
+export type DraftChange = Partial<VehicleDraft> | ((draft: VehicleDraft) => Partial<VehicleDraft>)
 
 const EMPTY_DETAILS: VehicleDetails = {
   makeModel: '',
@@ -62,6 +76,17 @@ function withStorage<T>(action: (storage: Storage) => T): T | undefined {
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 
+function isPrefill(value: unknown): boolean {
+  if (value === undefined) return true
+  if (typeof value !== 'object' || value === null) return false
+  const prefill = value as Partial<Record<keyof Prefill, unknown>>
+  return (
+    (prefill.status === 'requested' || prefill.status === 'done') &&
+    (prefill.suggested === undefined || isString(prefill.suggested)) &&
+    typeof prefill.touched === 'boolean'
+  )
+}
+
 function isDraft(value: unknown): value is VehicleDraft {
   if (typeof value !== 'object' || value === null) return false
   const draft = value as Partial<Record<keyof VehicleDraft, unknown>>
@@ -83,7 +108,8 @@ function isDraft(value: unknown): value is VehicleDraft {
     typeof draft.maskPlate === 'boolean' &&
     typeof details === 'object' &&
     details !== null &&
-    Object.keys(EMPTY_DETAILS).every((key) => isString(details[key as keyof VehicleDetails]))
+    Object.keys(EMPTY_DETAILS).every((key) => isString(details[key as keyof VehicleDetails])) &&
+    isPrefill(draft.prefill)
   )
 }
 
@@ -123,6 +149,11 @@ export function openDraft(userId: string, now = Date.now()): VehicleDraft {
   }
   saveDraft(created)
   return created
+}
+
+/** False once the draft is cleared or replaced: a late answer must not write it back. */
+export function isDraftOpen(draftId: string): boolean {
+  return readDraft()?.draftId === draftId
 }
 
 /** At sign-out: the next user of this tab must not see it. */

@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { useUserId } from '@/lib/session'
-import { openDraft, saveDraft, type VehicleDraft } from '@/lib/vehicle-draft'
+import { openDraft, saveDraft, type DraftChange } from '@/lib/vehicle-draft'
 import { NewVehicleDetails } from '@/pages/new-vehicle-details'
 import { NewVehiclePhotos } from '@/pages/new-vehicle-photos'
 
@@ -28,8 +28,10 @@ function NewVehicleSteps({ userId }: { userId: string }) {
   const navigate = useNavigate()
   const focusHeading = (useLocation().state as StepState | null)?.stepChange === true
 
-  const change = useCallback((values: Partial<VehicleDraft>) => {
-    latest.current = { ...latest.current, ...values }
+  // A function reads the latest draft: an answer may come after other changes.
+  const change = useCallback((values: DraftChange) => {
+    const next = typeof values === 'function' ? values(latest.current) : values
+    latest.current = { ...latest.current, ...next }
     saveDraft(latest.current)
     setDraft(latest.current)
   }, [])

@@ -7,14 +7,22 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { readPhotoLimit } from '@/lib/photo-limit'
+import { PREFILL_TIMEOUT_MS, requestPrefill } from '@/lib/prefill'
 import { supabase } from '@/lib/supabase'
 import { useInvalidFocus } from '@/lib/use-invalid-focus'
 import { lastYear, MAX_LENGTH, parseDetails, type DetailErrors } from '@/lib/vehicle-details'
-import type { VehicleDetails, VehicleDraft } from '@/lib/vehicle-draft'
+import {
+  isDraftOpen,
+  type DraftChange,
+  type VehicleDetails,
+  type VehicleDraft,
+} from '@/lib/vehicle-draft'
 
 const NO_CREDIT = 'Vous n’avez plus de pack disponible. Les formules payantes arrivent bientôt.'
 /** Until M2-US3 wires the generation. */
 const SOON = 'La génération sera bientôt disponible.'
+const ANALYSING = 'Analyse de la photo…'
+const SUGGESTED = 'Suggéré, à vérifier'
 
 const MESSAGES: Record<keyof DetailErrors, () => string> = {
   year: () => `Saisissez une année entre 1900 et ${lastYear(new Date())}.`,
@@ -24,29 +32,69 @@ const MESSAGES: Record<keyof DetailErrors, () => string> = {
 
 interface NewVehicleDetailsProps {
   draft: VehicleDraft
-  onChange: (change: Partial<VehicleDraft>) => void
+  onChange: (change: DraftChange) => void
   /** After a change of step, so that a screen reader starts from the new heading. */
   focusHeading: boolean
   /** The link back to step 1. */
   back: ReactNode
 }
 
-/** True when the credits are read and none is left; false when they are unreadable. */
-function useNoCredit(): boolean {
-  const [noCredit, setNoCredit] = useState(false)
+/** `none` when the credits are read and none is left; an unreadable balance counts as `some`. */
+type Credit = 'reading' | 'none' | 'some'
+
+function useCredit(): Credit {
+  const [credit, setCredit] = useState<Credit>('reading')
 
   useEffect(() => {
     let isCurrent = true
     // An unreadable balance enables the button: the server decides at the generation.
     void readPhotoLimit(supabase).then((answer) => {
-      if (isCurrent) setNoCredit(answer !== 'unreadable' && answer.balance <= 0)
+      if (isCurrent) setCredit(answer !== 'unreadable' && answer.balance <= 0 ? 'none' : 'some')
     })
     return () => {
       isCurrent = false
     }
   }, [])
 
-  return noCredit
+  return credit
+}
+
+/** The drafts whose pre-fill is running: the request outlives a change of step. */
+const analysing = new Set<string>()
+
+/**
+ * Asks once per draft for the make and model of the first photo. The answer fills "Marque & Modèle"
+ * only if the user never edited it; a failure or a timeout changes nothing and shows nothing.
+ * Returns whether the analysis is running.
+ */
+function usePrefill(draft: VehicleDraft, onChange: (change: DraftChange) => void, credit: Credit) {
+  const { userId, draftId, prefill } = draft
+  const path = draft.photos[0]?.path
+
+  useEffect(() => {
+    if (credit !== 'some' || prefill || !path || analysing.has(draftId)) return
+    analysing.add(draftId)
+    onChange({ prefill: { status: 'requested', touched: false } })
+    const signal = AbortSignal.timeout(PREFILL_TIMEOUT_MS)
+    void requestPrefill(supabase, { userId, draftId, path }, signal).then((answer) => {
+      analysing.delete(draftId)
+      // After a sign-out, the draft is gone: the answer must not bring it back.
+      if (!isDraftOpen(draftId)) return
+      const suggested = answer?.slice(0, MAX_LENGTH.makeModel)
+      onChange((latest) => {
+        const touched = latest.prefill?.touched ?? false
+        if (!suggested || touched || latest.details.makeModel !== '') {
+          return { prefill: { status: 'done', touched } }
+        }
+        return {
+          details: { ...latest.details, makeModel: suggested },
+          prefill: { status: 'done', suggested, touched: false },
+        }
+      })
+    })
+  }, [credit, prefill, path, userId, draftId, onChange])
+
+  return prefill?.status === 'requested' && analysing.has(draftId)
 }
 
 /** Step 2 of a new vehicle: optional details, kept in the draft as typed. */
@@ -54,11 +102,14 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
   const heading = useRef<HTMLHeadingElement>(null)
   const notesId = useId()
   const noticeId = useId()
-  const noCredit = useNoCredit()
+  const credit = useCredit()
+  const noCredit = credit === 'none'
+  const isAnalysing = usePrefill(draft, onChange, credit)
   const [errors, setErrors] = useState<DetailErrors>({})
   const form = useInvalidFocus(errors)
   const [isReady, setIsReady] = useState(false)
-  const { details } = draft
+  const { details, prefill } = draft
+  const isSuggested = prefill?.suggested !== undefined && !prefill.touched
 
   useEffect(() => {
     if (focusHeading) heading.current?.focus()
@@ -91,16 +142,29 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
           setIsReady(Object.keys(parsed.errors).length === 0)
         }}
       >
-        <Field
-          label="Marque & Modèle"
-          name="makeModel"
-          placeholder="Peugeot 308"
-          maxLength={MAX_LENGTH.makeModel}
-          value={details.makeModel}
-          onChange={(event) => {
-            change('makeModel', event.target.value)
-          }}
-        />
+        <div>
+          <Field
+            label="Marque & Modèle"
+            name="makeModel"
+            placeholder="Peugeot 308"
+            maxLength={MAX_LENGTH.makeModel}
+            value={details.makeModel}
+            hint={isSuggested ? SUGGESTED : undefined}
+            onChange={(event) => {
+              setIsReady(false)
+              onChange({
+                details: { ...details, makeModel: event.target.value },
+                // Any edit is the user's own value: a later suggestion is discarded.
+                ...(prefill && { prefill: { status: prefill.status, touched: true } }),
+              })
+            }}
+          />
+          {isAnalysing && (
+            <p role="status" className="pt-2 text-sm text-muted-foreground">
+              {ANALYSING}
+            </p>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <Field
             label="Année"

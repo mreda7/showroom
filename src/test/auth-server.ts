@@ -95,6 +95,18 @@ export const rawUploadRequests: RawUploadRequest[] = []
 export const rawDeletes: string[] = []
 /** The paths of `raw-uploads` whose signed URL the browser asked for, in order. */
 export const rawSignRequests: { path: string; expiresIn: unknown }[] = []
+interface PrefillRequest {
+  owner: string | null
+  body: unknown
+}
+
+/** What the browser sent to the function `prefill-vehicle`, in order. */
+export const prefillRequests: PrefillRequest[] = []
+/** The answer of `prefill-vehicle` with a suggestion, as the function gives it. */
+export const suggestion = (makeModel: string): Answer => ({
+  status: 200,
+  body: { suggestion: { make_model: makeModel } },
+})
 /** The queries of the browser on the credit balances, in order. */
 export const creditRequests: URLSearchParams[] = []
 
@@ -121,6 +133,13 @@ export function startAuthServer() {
   rawDeletes.length = 0
   rawSignRequests.length = 0
   creditRequests.length = 0
+  prefillRequests.length = 0
+  // As the function without a provider: no suggestion.
+  let prefillAnswer: Answer | 'silent' = {
+    status: 200,
+    body: { suggestion: null, reason: 'unavailable' },
+  }
+  let heldPrefill: Promise<Answer> | undefined
   let creditAnswer = credits({ trial: 1 })
   const missingRawObjects = new Set<string>()
   const rawSignAnswers: Answer[] = []
@@ -183,6 +202,27 @@ export function startAuthServer() {
           body: { path: `${USER.id}/${request.draftId}/${request.photoId}` },
         },
       )
+    }
+    if (path === '/functions/v1/prefill-vehicle') {
+      prefillRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: JSON.parse(String(init?.body)) as unknown,
+      })
+      if (heldPrefill) {
+        const held = heldPrefill
+        heldPrefill = undefined
+        return respond(await held)
+      }
+      if (prefillAnswer === 'silent') {
+        // No answer: only the signal of the browser ends the request, as `fetch` does.
+        const signal = init?.signal
+        return new Promise<Response>((_, reject) => {
+          signal?.addEventListener('abort', () => {
+            reject(signal.reason as Error)
+          })
+        })
+      }
+      return respond(prefillAnswer)
     }
     if (path === '/storage/v1/object/raw-uploads' && init?.method === 'DELETE') {
       const { prefixes } = JSON.parse(String(init.body)) as { prefixes: string[] }
@@ -278,6 +318,22 @@ export function startAuthServer() {
     /** The answer of the server to a read of the credit balances. By default, a trial credit. */
     answerCredits: (next: Answer) => {
       creditAnswer = next
+    },
+    /** The answer of `prefill-vehicle`; `silent` never answers. By default, no suggestion. */
+    answerPrefill: (next: Answer | 'silent') => {
+      prefillAnswer = next
+    },
+    /** The next call of `prefill-vehicle` waits for this answer, until the returned function is called. */
+    holdNextPrefill: (late: Answer) => {
+      let release = () => {}
+      heldPrefill = new Promise((resolve) => {
+        release = () => {
+          resolve(late)
+        }
+      })
+      return () => {
+        release()
+      }
     },
     /** Storage no longer holds this object of `raw-uploads`: signing it fails. */
     forgetRawObject: (path: string) => {
