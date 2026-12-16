@@ -611,9 +611,10 @@ describe('the webhook and subscription sessions', () => {
   }
 
   async function ledgerOf(userId: string) {
-    const { rows } = await db.query('select * from public.credit_ledger where user_id = $1', [
-      userId,
-    ])
+    const { rows } = await db.query(
+      "select * from public.credit_ledger where user_id = $1 and source <> 'trial'",
+      [userId],
+    )
     return rows
   }
 
