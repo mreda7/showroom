@@ -269,14 +269,15 @@ Never set `IMAGE_PROVIDER` or `VISION_PROVIDER` on a hosted project: they are fo
 
 ### 11. Payments
 
-The function `checkout` opens a Stripe Checkout. It answers `503 payments_unavailable` until the project
-has these Edge Function secrets:
+The function `checkout` opens a Stripe Checkout, and `billing-portal` the Stripe customer portal. They
+answer `503 payments_unavailable` until the project has these Edge Function secrets:
 
-| Secret              | Preview                                               | Production                            |
-| ------------------- | ----------------------------------------------------- | ------------------------------------- |
-| `STRIPE_SECRET_KEY` | A test key (`sk_test_` or `rk_test_`)                 | A live key (`sk_live_` or `rk_live_`) |
-| `STRIPE_MODE`       | `test`                                                | `live`                                |
-| `APP_ORIGINS`       | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production address>`        |
+| Secret                        | Preview                                               | Production                            |
+| ----------------------------- | ----------------------------------------------------- | ------------------------------------- |
+| `STRIPE_SECRET_KEY`           | A test key (`sk_test_` or `rk_test_`)                 | A live key (`sk_live_` or `rk_live_`) |
+| `STRIPE_MODE`                 | `test`                                                | `live`                                |
+| `APP_ORIGINS`                 | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production address>`        |
+| `STRIPE_PORTAL_CONFIGURATION` | The portal configuration of test mode (`bpc_…`)       | The one of live mode (`bpc_…`)        |
 
 A key whose mode is not `STRIPE_MODE` also gives 503. `APP_ORIGINS` lists the exact origins of the
 application, comma-separated, as the redirect URLs of step 1: the return URLs of Checkout use the
@@ -287,8 +288,8 @@ application, comma-separated, as the redirect URLs of step 1: the return URLs of
    number of packs it buys, from 1 to 1000. Discovery is a one-time price; the others are monthly.
 2. Turn on **Stripe Tax** with the settings decided after the VAT advice, and the invoices of
    Checkout. Check that Stripe is listed in `src/legal/processors.ts` with the terms of the account.
-3. Create a restricted key with write access to Customers and Checkout Sessions, and read access to
-   Prices. Set the three secrets in the Supabase project of that environment, as in step 8:
+3. Create a restricted key with write access to Customers, Checkout Sessions and Customer portal, and
+   read access to Prices. Set the three secrets in the Supabase project of that environment, as in step 8:
 
    ```bash
    read -rs STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY
@@ -316,9 +317,20 @@ application, comma-separated, as the redirect URLs of step 1: the return URLs of
    answers `503 webhook_unavailable`, and Stripe delivers the events again later (for up to 3 days in live mode). It ignores an
    event whose mode is not `STRIPE_MODE`.
 
+5. In Stripe, in the same mode, create a customer portal configuration: invoices and payment methods
+   on, plan switching and quantity changes off, cancellation at the end of the period, without a
+   free-text reason. Set its ID as the secret `STRIPE_PORTAL_CONFIGURATION`:
+
+   ```bash
+   pnpm exec supabase secrets set --remote=<project ref> STRIPE_PORTAL_CONFIGURATION=<bpc_…>
+   ```
+
+   The portal returns to `/vehicules` of the origin of the request.
+
 No `VITE_*` variable is needed. Never set `PAYMENT_PROVIDER` on a hosted project: it is for the local
-stack only, where Checkout answers with a simulated session that returns to the application. With
-`STRIPE_MODE` set, the simulated provider is refused (`503 payments_unavailable`).
+stack only, where Checkout answers with a simulated session and the portal with a simulated URL, both
+returning to the application. With `STRIPE_MODE` set, the simulated provider is refused
+(`503 payments_unavailable`).
 
 ## Migrations
 
