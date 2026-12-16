@@ -13,6 +13,7 @@ import { useUserId } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
 import {
   explainStart,
+  formatDay,
   readVehicle,
   signPackPhoto,
   startVehiclePack,
@@ -32,8 +33,6 @@ const LOST =
 const UNREADABLE = 'Impossible d’afficher l’état de la génération pour le moment.'
 const NOT_FOUND = 'Véhicule introuvable.'
 const PHONE_HINT = 'Ajoutez votre numéro de téléphone à votre profil pour l’inclure dans l’annonce.'
-
-const EXPIRY = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' })
 
 /** `missing` for a wrong address and for a vehicle that the user cannot read, alike. */
 type Shown = Vehicle | 'missing' | undefined
@@ -267,7 +266,7 @@ function CompletedPack({ vehicle }: { vehicle: Vehicle }) {
       <VehicleDownloads paths={vehicle.generatedPhotos} />
       {photosExpireAt && (
         <p className="text-sm text-muted-foreground">
-          {`Photos disponibles jusqu’au ${EXPIRY.format(new Date(photosExpireAt))}`}
+          {`Photos disponibles jusqu’au ${formatDay(photosExpireAt)}`}
         </p>
       )}
       {adCopy && (

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 
 import { supabase } from '@/lib/supabase'
-import { startVehiclePack } from '@/lib/vehicle-pack'
+import { formatDay, startVehiclePack } from '@/lib/vehicle-pack'
 import { openSession, packRequests, startAuthServer, VEHICLE_ID } from '@/test/auth-server'
 
 const USER_ID = 'fictitious-user'
@@ -57,4 +57,12 @@ test.each([
     result: 'unexpected',
     detail,
   })
+})
+
+test.each([
+  ['2026-12-15T23:30:00Z', '16 décembre 2026'],
+  ['2026-12-15T22:59:59.999999+00:00', '15 décembre 2026'],
+  ['2026-06-30T22:30:00Z', '1 juillet 2026'],
+])('the day of %s in Paris is %s', (instant, day) => {
+  expect(formatDay(instant)).toBe(day)
 })

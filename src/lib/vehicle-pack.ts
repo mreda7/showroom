@@ -7,6 +7,16 @@ import type { VehicleDraft } from '@/lib/vehicle-draft'
 /** Long enough to load the image, short enough to be useless once copied. */
 const SIGNED_URL_SECONDS = 60
 
+const DAY = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Europe/Paris',
+})
+
+/** The day of an instant of the server, in Paris: `16 décembre 2026`. */
+export const formatDay = (instant: string) => DAY.format(new Date(instant))
+
 /** The refusals of `generate-vehicle-pack` that the user can act on. */
 export const START_REFUSALS = [
   'no_credit',
