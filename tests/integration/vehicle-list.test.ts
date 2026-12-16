@@ -14,9 +14,9 @@ async function seed(userId: string, createdAt: string): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `insert into public.vehicles
       (user_id, idempotency_key, title, specs, original_photos, status, created_at)
-    values ($1, gen_random_uuid(), 'Peugeot 308', '{}', array[$1 || '/draft/photo'], 'completed', $2)
+    values ($1, gen_random_uuid(), 'Peugeot 308', '{}', array[$3], 'completed', $2)
     returning id`,
-    [userId, createdAt],
+    [userId, createdAt, `${userId}/draft/photo`],
   )
   const id = rows[0]?.id
   if (!id) throw new Error('the vehicle was not created')
