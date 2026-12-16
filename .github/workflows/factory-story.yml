@@ -29,7 +29,7 @@ concurrency:
 jobs:
   pipeline:
     name: Story
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story.yml@26476bd96abcc6da13297e451b1feffb6e8a8e99 # v0.10.0
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story.yml@a037e86b93c27343a467c0c8f494ad2705ea132a # v0.10.1
     permissions:
       contents: read
       pull-requests: write
