@@ -202,14 +202,27 @@ export const deleteVehicleRequests: unknown[] = []
 /** The owner header and the body of each call of the function `delete-account`, in order. */
 export const deleteAccountRequests: { owner: string | null; body: unknown }[] = []
 
+interface DemoRequest {
+  type: string | null
+  decor: string | null
+  size: number
+}
+
+/** What the browser sent to the function `demo-preview`, in order. */
+export const demoRequests: DemoRequest[] = []
+
+/** The 60 s signed URL of the watermarked preview, as `demo-preview` gives it. */
+export const DEMO_PREVIEW_URL =
+  'https://project.example.test/storage/v1/object/sign/demo-previews/demo/attempt.jpg?token=demo-token'
+
 /** An offer as the function `offers` gives it. The amounts are fictitious, in cents. */
 export interface OfferRow {
   id: 'discovery' | 'starter' | 'pro'
   kind: 'pack' | 'subscription'
-  credits: number
+  credits: number | null
   interval: 'month' | 'year' | null
-  amountExclVat: number
-  amountInclVat: number
+  amountExclVat: number | null
+  amountInclVat: number | null
   currency: 'eur'
   available: boolean
 }
@@ -271,6 +284,34 @@ export const ledgerEntry = (amount?: number): Answer => ({
   body: amount === undefined ? [] : [{ amount }],
 })
 
+/** The query of each read of the subscriptions by the browser, in order. */
+export const subscriptionRequests: URLSearchParams[] = []
+
+/** A row of `subscriptions` as the client reads it. Fictitious dates. */
+export interface SubscriptionRow {
+  plan: 'starter' | 'pro'
+  status: string
+  current_period_end: string
+  cancel_at_period_end: boolean
+}
+
+/** The answer of the server to a read of the subscriptions: these rows, newest first. */
+export const subscriptionRows = (...rows: Partial<SubscriptionRow>[]): Answer => ({
+  status: 200,
+  body: rows.map((row) => ({
+    plan: 'starter',
+    status: 'active',
+    current_period_end: '2027-01-16T10:00:00+00:00',
+    cancel_at_period_end: false,
+    ...row,
+  })),
+})
+
+/** The customer portal that the function `billing-portal` opens by default. */
+export const PORTAL_URL = 'https://billing.stripe.com/p/session/test_fictitious'
+/** The owner header and the body of each call of the function `billing-portal`, in order. */
+export const portalRequests: { owner: string | null; body: unknown }[] = []
+
 /** The paths of every Edge Function or `rpc` call of the browser, in order. */
 export const serverCalls: string[] = []
 
@@ -297,9 +338,17 @@ export function startAuthServer() {
   serverCalls.length = 0
   deleteVehicleRequests.length = 0
   deleteAccountRequests.length = 0
+  demoRequests.length = 0
+  let demoAnswer: Answer = { status: 200, body: { previewUrl: DEMO_PREVIEW_URL } }
+  let heldDemo: Promise<void> | undefined
   offerRequests.length = 0
   checkoutRequests.length = 0
   ledgerRequests.length = 0
+  subscriptionRequests.length = 0
+  portalRequests.length = 0
+  const subscriptionAnswers: Answer[] = []
+  let subscriptionAnswer = subscriptionRows()
+  let portalAnswer: Answer = { status: 200, body: { url: PORTAL_URL } }
   const ledgerAnswers: Answer[] = []
   let ledgerAnswer = ledgerEntry()
   const offerAnswers: Answer[] = []
@@ -413,6 +462,24 @@ export function startAuthServer() {
       })
       return respond(packAnswers.shift() ?? packAnswer)
     }
+    if (path === '/functions/v1/demo-preview') {
+      const body = init?.body
+      demoRequests.push({
+        type: new Headers(init?.headers).get('Content-Type'),
+        decor: new Headers(init?.headers).get('X-Demo-Decor'),
+        size: body instanceof Blob ? body.size : -1,
+      })
+      // As `fetch`: the signal of the browser ends a request that has no answer yet.
+      const signal = init?.signal
+      const aborted = new Promise<never>((_, reject) => {
+        if (signal?.aborted) reject(signal.reason as Error)
+        signal?.addEventListener('abort', () => {
+          reject(signal.reason as Error)
+        })
+      })
+      if (heldDemo) await Promise.race([heldDemo, aborted])
+      return Promise.race([respond(demoAnswer), aborted])
+    }
     if (path === '/functions/v1/offers') {
       offerRequests.push(init?.method ?? 'GET')
       return respond(offerAnswers.shift() ?? offerAnswer)
@@ -423,6 +490,13 @@ export function startAuthServer() {
         body: init?.body ? (JSON.parse(String(init.body)) as unknown) : null,
       })
       return respond(checkoutAnswer)
+    }
+    if (path === '/functions/v1/billing-portal') {
+      portalRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: init?.body ? (JSON.parse(String(init.body)) as unknown) : null,
+      })
+      return respond(portalAnswer)
     }
     if (path === '/functions/v1/delete-vehicle') {
       deleteVehicleRequests.push(JSON.parse(String(init?.body)) as unknown)
@@ -483,6 +557,10 @@ export function startAuthServer() {
     if (path === '/rest/v1/credit_ledger') {
       ledgerRequests.push({ method: init?.method ?? 'GET', query: url.searchParams })
       return respond(ledgerAnswers.shift() ?? ledgerAnswer)
+    }
+    if (path === '/rest/v1/subscriptions') {
+      subscriptionRequests.push(url.searchParams)
+      return respond(subscriptionAnswers.shift() ?? subscriptionAnswer)
     }
     if (path === '/rest/v1/credit_balances') {
       creditRequests.push(url.searchParams)
@@ -606,6 +684,21 @@ export function startAuthServer() {
     answerNextPacks: (...next: Answer[]) => {
       packAnswers.push(...next)
     },
+    /** The answer of `demo-preview`. By default, the signed URL of a preview. */
+    answerDemo: (next: Answer) => {
+      demoAnswer = next
+    },
+    /** The calls of `demo-preview` wait, until the function that it returns is called. */
+    holdDemo: () => {
+      let release = () => {}
+      heldDemo = new Promise((resolve) => {
+        release = resolve
+      })
+      return () => {
+        heldDemo = undefined
+        release()
+      }
+    },
     /** The answer of `offers`. By default, the fictitious offers. */
     answerOffers: (next: Answer) => {
       offerAnswer = next
@@ -625,6 +718,18 @@ export function startAuthServer() {
     /** The answer of `checkout`. By default, it opens `CHECKOUT_URL`. */
     answerCheckout: (next: Answer) => {
       checkoutAnswer = next
+    },
+    /** The answer to every read of the subscriptions. By default, none. */
+    answerSubscriptions: (next: Answer) => {
+      subscriptionAnswer = next
+    },
+    /** The next reads of the subscriptions get these answers, in order, then the usual one. */
+    answerNextSubscriptions: (...next: Answer[]) => {
+      subscriptionAnswers.push(...next)
+    },
+    /** The answer of `billing-portal`. By default, it opens `PORTAL_URL`. */
+    answerPortal: (next: Answer) => {
+      portalAnswer = next
     },
     /** The answer of `delete-account`. By default, it deletes the account. */
     answerDeleteAccount: (next: Answer) => {

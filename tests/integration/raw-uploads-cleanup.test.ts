@@ -324,3 +324,61 @@ describe('the handler, with Supabase replaced', () => {
     expect(listed).toBe(false)
   })
 })
+
+describe('the cleanup of the demo files', () => {
+  const DEMO = 'demo'
+  // The two markers of a JPEG: the content does not matter, only the age.
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
+  const seeded: string[] = []
+
+  /** Stores a demo file as the function will, `<attempt id>.jpg`, created `hours` ago. */
+  async function seedDemo(hours: number): Promise<string> {
+    const path = `${crypto.randomUUID()}.jpg`
+    const { error } = await actors.admin.storage
+      .from(DEMO)
+      .upload(path, JPEG, { contentType: 'image/jpeg' })
+    if (error) throw error
+    seeded.push(path)
+    await db.query(
+      `update storage.objects set created_at = now() - make_interval(hours => $3)
+      where bucket_id = $1 and name = $2`,
+      [DEMO, path, hours],
+    )
+    return path
+  }
+
+  afterAll(async () => {
+    if (seeded.length > 0) await actors.admin.storage.from(DEMO).remove(seeded)
+  })
+
+  test('deletes the demo files older than 24 hours, and keeps the newer ones', async () => {
+    await clear()
+    expect((await runCleanup(withSecret())).status).toBe(200)
+    const old = [await seedDemo(25), await seedDemo(48)]
+    const recent = await seedDemo(23)
+
+    const answer = await runCleanup(withSecret())
+
+    expect(answer).toEqual({ status: 200, body: { deleted: 2 } })
+    for (const path of old) expect(await exists(DEMO, path)).toBe(false)
+    expect(await exists(DEMO, recent)).toBe(true)
+  })
+
+  test('lists at most the 1000 oldest demo files, the oldest first', async () => {
+    await rollBackAfter(db, async () => {
+      await db.query(
+        `insert into storage.objects (bucket_id, name, created_at)
+        select 'demo', 'probe-' || n || '.jpg', now() - make_interval(years => 10, hours => n)
+        from generate_series(1, 1001) as n`,
+      )
+
+      const { rows } = await db.query<{ name: string }>(
+        `select * from public.demo_files_to_delete('24 hours') as name`,
+      )
+
+      expect(rows).toHaveLength(1000)
+      expect(rows[0]?.name).toBe('probe-1001.jpg')
+      expect(rows.some(({ name }) => !name.startsWith('probe-'))).toBe(false)
+    })
+  })
+})

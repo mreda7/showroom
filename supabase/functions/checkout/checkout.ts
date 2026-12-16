@@ -1,7 +1,11 @@
-// Opens a Stripe Checkout for an offer. The server chooses the price from the offer, and the return URLs
-// from the `Origin` header: the client sends only `{ offer }`. A garage buys Discovery once: the table
-// `checkout_sessions` decides it, under a per-user lock (`reserve_checkout`), and a session still open
-// is reused, so that parallel requests create at most one. Credits come later, from the webhook.
+// Opens a Stripe Checkout for an offer: a payment for Discovery, a subscription for Starter and Pro. The
+// server chooses the price from the offer, and the return URLs from the `Origin` header: the client sends
+// only `{ offer }`. An offer that the catalogue does not sell is refused. A garage buys Discovery once:
+// the table `checkout_sessions` decides it, under a per-user lock (`reserve_checkout`), and a session
+// still open is reused, so that parallel requests create at most one. A garage has one subscription at
+// most: Starter and Pro share one session in progress, and a subscription that has not ended, in the
+// database or in Stripe, refuses both. Credits come later, from the webhook: for a subscription, from
+// its paid invoices.
 
 import type { Offer, Payments } from '../_shared/payments.ts'
 
@@ -12,9 +16,14 @@ export interface Reservation {
   sessionId: string | null
 }
 
-/** `reserve` refused: Discovery already bought, another request creating, or too many sessions. */
+/**
+ * `reserve` refused: Discovery already bought, a subscription not ended, another request creating, or
+ * too many sessions.
+ */
 export class Refused extends Error {
-  constructor(readonly code: 'already_bought' | 'checkout_busy' | 'rate_limited') {
+  constructor(
+    readonly code: 'already_bought' | 'already_subscribed' | 'checkout_busy' | 'rate_limited',
+  ) {
     super(code)
   }
 }
@@ -49,8 +58,6 @@ const CORS = {
 }
 
 const OFFERS: readonly string[] = ['discovery', 'starter', 'pro']
-/** Subscriptions open with M4-US2. */
-const AVAILABLE: readonly string[] = ['discovery']
 /** Every provider call is cut here, whatever the provider does. */
 const PROVIDER_TIMEOUT_MS = 10_000
 
@@ -61,6 +68,7 @@ const STATUS = {
   origin_not_allowed: 403,
   method_not_allowed: 405,
   already_bought: 409,
+  already_subscribed: 409,
   checkout_busy: 409,
   no_profile: 409,
   offer_unavailable: 409,
@@ -163,15 +171,26 @@ export async function handleCheckout(
     if (!(await store.isVerified(userId))) return fail('unverified')
     const profile = await store.customerOf(userId)
     if (!profile) return fail('no_profile')
-    if (!AVAILABLE.includes(offer)) return fail('offer_unavailable')
     if (!payments) return fail('payments_unavailable')
 
     const chosen = offer as Offer
-    const { price, credits } = await provider(() => payments.price(chosen))
+    const entry = await provider(() => payments.price(chosen))
+    if (!entry) return fail('offer_unavailable')
+    const { price, credits } = entry
 
     // At most twice: an open row whose session expired is replaced once.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const row = await store.reserve(userId, chosen, credits)
+      if (row.status === 'creating') creating = row.id
+      // Under the reservation: a subscription that Stripe holds and the webhook has not stored yet.
+      const known = profile.customer
+      if (chosen !== 'discovery' && known) {
+        if (await provider(() => payments.hasSubscription(known))) {
+          if (creating) await store.close(creating, 'creating', 'failed')
+          creating = null
+          return fail('already_subscribed')
+        }
+      }
       if (row.status === 'open' && row.sessionId) {
         const sessionId = row.sessionId
         const found = await provider(() => payments.findSession(sessionId))
@@ -184,7 +203,6 @@ export async function handleCheckout(
         continue
       }
 
-      creating = row.id
       let customer = profile.customer
       if (!customer) {
         const created = await provider(() => payments.createCustomer(userId))

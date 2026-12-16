@@ -160,6 +160,10 @@ function fakePayments(overrides: Partial<Payments> = {}) {
       const session = sessions.get(id)
       return session ?? { status: 'expired', url: null }
     },
+    // These tests buy Discovery: the customer has no subscription in the provider.
+    async hasSubscription() {
+      return false
+    },
     ...overrides,
   }
   return { payments, calls, sessions }
@@ -427,9 +431,9 @@ describe('sessions already there', () => {
 })
 
 describe('refusals', () => {
-  test('a subscription is not available yet: 409', async () => {
+  test('a subscription whose Price is missing from the catalogue: 409', async () => {
     const user = await newUser()
-    const { payments, calls } = fakePayments()
+    const { payments, calls } = fakePayments({ price: async () => null })
 
     for (const offer of ['starter', 'pro']) {
       expect(await checkout(user, payments, { offer })).toEqual({

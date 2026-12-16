@@ -52,6 +52,9 @@ export function WelcomePage({ notice }: { notice?: string }) {
         <Button asChild glow>
           <Link to={withCampaign('/inscription', search)}>Commencer</Link>
         </Button>
+        <Button asChild variant="outline" className="mt-3">
+          <Link to={withCampaign('/essai', search)}>Essayer avec 1 photo</Link>
+        </Button>
         <TextLink to={withCampaign('/connexion', search)}>Déjà inscrit ? Se connecter</TextLink>
         <LegalLinks />
       </div>

@@ -6,6 +6,7 @@ import type { OfferId } from '@/lib/offers'
 /** The refusals of `checkout` that the user can act on. */
 export const CHECKOUT_REFUSALS = [
   'already_bought',
+  'already_subscribed',
   'checkout_busy',
   'rate_limited',
   'payments_unavailable',
@@ -23,6 +24,7 @@ export type CheckoutAnswer =
 
 const MESSAGES: Record<Exclude<CheckoutAnswer['result'], 'accepted'>, string> = {
   already_bought: 'Vous avez déjà acheté le Pack Découverte.',
+  already_subscribed: 'Vous avez déjà un abonnement.',
   checkout_busy: 'Un paiement est déjà en cours. Réessayez dans un instant.',
   rate_limited: 'Trop de tentatives. Réessayez dans une heure.',
   payments_unavailable: 'Le paiement est momentanément indisponible. Réessayez plus tard.',
@@ -35,6 +37,34 @@ const MESSAGES: Record<Exclude<CheckoutAnswer['result'], 'accepted'>, string> = 
 export function explainCheckout(answer: Exclude<CheckoutAnswer, { result: 'accepted' }>): string {
   if (answer.result === 'unexpected') reportError(new Error(`Unexpected answer: ${answer.detail}`))
   return MESSAGES[answer.result]
+}
+
+const CHOSEN_KEY = 'showroom:checkout-offer'
+
+/** Kept for the payment return page, whose address holds only the session id. */
+export function rememberOffer(offer: OfferId) {
+  try {
+    sessionStorage.setItem(CHOSEN_KEY, offer)
+  } catch {
+    // Storage off: the return page does not know the offer, and reads both the ledger and the subscriptions.
+  }
+}
+
+/** What a Checkout session buys: credits once, or a subscription. */
+export type CheckoutKind = 'pack' | 'subscription'
+
+/**
+ * The kind of the last offer chosen in this tab, or `null` when the tab does not know it: storage
+ * off or cleared, or a return opened in another tab or browser.
+ */
+export function chosenKind(): CheckoutKind | null {
+  try {
+    const offer = sessionStorage.getItem(CHOSEN_KEY)
+    if (offer === 'starter' || offer === 'pro') return 'subscription'
+    return offer === 'discovery' ? 'pack' : null
+  } catch {
+    return null
+  }
 }
 
 const STRIPE_CHECKOUT = 'https://checkout.stripe.com/'

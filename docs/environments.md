@@ -213,12 +213,13 @@ model, run `evals/prefill` ([README](../evals/prefill/README.md)).
 ### 9. Cleanup of the vehicle photos
 
 Every hour, the job `raw-uploads-cleanup` of pg_cron calls the function of the same name, which
-deletes, in two buckets:
+deletes, in three buckets:
 
 - `raw-uploads`: the photos that no vehicle uses, 24 hours after their upload, and the originals of
   the vehicles whose photos expired (60 days after their generation);
 - `showroom-outputs`: the outputs of the vehicles whose photos expired, of failed vehicles, and of
-  vehicles that no longer exist.
+  vehicles that no longer exist;
+- `demo`: the files of the visitor demo, 24 hours after their upload.
 
 The vehicle, its details and its listing stay. From the expiry, Storage already refuses to read its
 photos. The migrations create the job; until the steps below are done, it sends nothing and the
@@ -280,14 +281,15 @@ Never set `IMAGE_PROVIDER` or `VISION_PROVIDER` on a hosted project: they are fo
 
 ### 11. Payments
 
-The function `checkout` opens a Stripe Checkout. It answers `503 payments_unavailable` until the project
-has these Edge Function secrets:
+The function `checkout` opens a Stripe Checkout, and `billing-portal` the Stripe customer portal. They
+answer `503 payments_unavailable` until the project has these Edge Function secrets:
 
-| Secret              | Preview                                               | Production                            |
-| ------------------- | ----------------------------------------------------- | ------------------------------------- |
-| `STRIPE_SECRET_KEY` | A test key (`sk_test_` or `rk_test_`)                 | A live key (`sk_live_` or `rk_live_`) |
-| `STRIPE_MODE`       | `test`                                                | `live`                                |
-| `APP_ORIGINS`       | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production address>`        |
+| Secret                        | Preview                                               | Production                            |
+| ----------------------------- | ----------------------------------------------------- | ------------------------------------- |
+| `STRIPE_SECRET_KEY`           | A test key (`sk_test_` or `rk_test_`)                 | A live key (`sk_live_` or `rk_live_`) |
+| `STRIPE_MODE`                 | `test`                                                | `live`                                |
+| `APP_ORIGINS`                 | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production address>`        |
+| `STRIPE_PORTAL_CONFIGURATION` | The portal configuration of test mode (`bpc_…`)       | The one of live mode (`bpc_…`)        |
 
 A key whose mode is not `STRIPE_MODE` also gives 503. `APP_ORIGINS` lists the exact origins of the
 application, comma-separated, as the redirect URLs of step 1: the return URLs of Checkout use the
@@ -298,8 +300,8 @@ application, comma-separated, as the redirect URLs of step 1: the return URLs of
    number of packs it buys, from 1 to 1000. Discovery is a one-time price; the others are monthly.
 2. Turn on **Stripe Tax** with the settings decided after the VAT advice, and the invoices of
    Checkout. Check that Stripe is listed in `src/legal/processors.ts` with the terms of the account.
-3. Create a restricted key with write access to Customers and Checkout Sessions, and read access to
-   Prices. Set the three secrets in the Supabase project of that environment, as in step 8:
+3. Create a restricted key with write access to Customers, Checkout Sessions and Customer portal, and
+   read access to Prices. Set the three secrets in the Supabase project of that environment, as in step 8:
 
    ```bash
    read -rs STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY
@@ -327,8 +329,43 @@ application, comma-separated, as the redirect URLs of step 1: the return URLs of
    answers `503 webhook_unavailable`, and Stripe delivers the events again later (for up to 3 days in live mode). It ignores an
    event whose mode is not `STRIPE_MODE`.
 
+5. In Stripe, in the same mode, create a customer portal configuration: invoices and payment methods
+   on, plan switching and quantity changes off, cancellation at the end of the period, without a
+   free-text reason. Set its ID as the secret `STRIPE_PORTAL_CONFIGURATION`:
+
+   ```bash
+   pnpm exec supabase secrets set --remote=<project ref> STRIPE_PORTAL_CONFIGURATION=<bpc_…>
+   ```
+
+   The portal returns to `/vehicules` of the origin of the request.
+
 No `VITE_*` variable is needed. Never set `PAYMENT_PROVIDER` on a hosted project: it is for the local
-stack only, where Checkout answers with a simulated session that returns to the application.
+stack only, where Checkout answers with a simulated session and the portal with a simulated URL, both
+returning to the application. With `STRIPE_MODE` set, the simulated provider is refused
+(`503 payments_unavailable`).
+
+### 12. Demo
+
+The function `demo-preview` lets a visitor without an account try one photo. It uses the provider keys
+of steps 8 and 10, and answers `503 demo_unavailable` until the project also has these two Edge
+Function secrets:
+
+- `DEMO_IP_SECRET`: the key of the HMAC under which the client IP is stored, at least 32 characters,
+  for example `openssl rand -hex 32`. One per environment. Changing it resets the limits of every IP.
+- `DEMO_DAILY_CAP`: the most demos in a rolling 24 hours, all visitors together. `0` turns the demo
+  off.
+
+Set each one typing it at the prompt, as in step 8:
+
+```bash
+read -rs DEMO_IP_SECRET && export DEMO_IP_SECRET
+read -r DEMO_DAILY_CAP && export DEMO_DAILY_CAP
+pnpm exec supabase secrets set --remote=<project ref> \
+  --env-file <(printf 'DEMO_IP_SECRET=%s\nDEMO_DAILY_CAP=%s\n' "$DEMO_IP_SECRET" "$DEMO_DAILY_CAP")
+unset DEMO_IP_SECRET DEMO_DAILY_CAP
+```
+
+Never set `DEMO_TRUST_TEST_IP` on a hosted project: it lets the client choose its IP.
 
 ## Migrations
 

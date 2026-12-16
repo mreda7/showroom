@@ -1,8 +1,12 @@
-// Deletion of an account by its owner: first every file of the user, then the auth user, whose rows go
-// by cascade. Each step is safe to run again, so that a failure leaves a session to confirm again with.
+// Deletion of an account by its owner: first the Stripe subscriptions and open Checkout sessions, then
+// every file of the user, then the auth user, whose rows go by cascade. Each step is safe to run
+// again, so that a failure leaves a session to confirm again with.
 // The user comes from the token only, confirmed by the `X-Garage-Owner` header: a session swapped in
 // another tab never deletes the other account. The sign-in must be recent and not a recovery link. The
-// credit entries stay, without owner: the database empties their link.
+// credit entries stay, without owner: the database empties their link. The Stripe customer and its
+// invoices stay too, for the accounts.
+
+import type { CustomerPayments } from '../_shared/payments.ts'
 
 export type Bucket = 'raw-uploads' | 'showroom-outputs' | 'garage-logos'
 
@@ -23,6 +27,20 @@ export interface Store {
   remove(bucket: Bucket, names: string[]): Promise<void>
   /** Hard deletion of the auth user. */
   deleteUser(userId: string): Promise<void>
+}
+
+/** The billing rows of the user. */
+export interface Billing {
+  /** The Stripe customer of the garage, or null when the user never went to Checkout. */
+  customer: string | null
+  /** The Stripe IDs of the `open` rows of `checkout_sessions`. */
+  openSessions: string[]
+}
+
+/** The closing of the customer: the rows from Supabase, and the provider, null when not configured. */
+export interface AccountBilling {
+  store: { billingOf(userId: string): Promise<Billing> }
+  payments: CustomerPayments | null
 }
 
 // Bearer tokens only, no cookies: any origin may call.
@@ -49,6 +67,7 @@ const STATUS = {
   method_not_allowed: 405,
   wrong_user: 409,
   processing: 409,
+  payments_unavailable: 503,
   unexpected: 500,
 } as const
 
@@ -119,7 +138,25 @@ async function removeFiles(store: Store, userId: string): Promise<boolean> {
   }
 }
 
-export async function handleDeleteAccount(request: Request, store: Store): Promise<Response> {
+/** Closes the customer of the user, if any; false when the provider is missing or fails. */
+async function closeCustomer({ store, payments }: AccountBilling, userId: string) {
+  const { customer, openSessions } = await store.billingOf(userId)
+  if (!customer) return true
+  if (!payments) return false
+  try {
+    await payments.closeCustomer(customer, openSessions)
+    return true
+  } catch {
+    // The error of the provider is not logged: only the code of the answer.
+    return false
+  }
+}
+
+export async function handleDeleteAccount(
+  request: Request,
+  store: Store,
+  billing?: AccountBilling,
+): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (request.method !== 'POST') return fail('method_not_allowed')
 
@@ -133,7 +170,8 @@ export async function handleDeleteAccount(request: Request, store: Store): Promi
     }
     if (await store.hasProcessingVehicle(userId)) return fail('processing')
 
-    // The cancellation of the subscription comes here, before any file is removed.
+    // Before any file: a failure leaves the account whole, and a retry repeats the step safely.
+    if (billing && !(await closeCustomer(billing, userId))) return fail('payments_unavailable')
 
     if (!(await removeFiles(store, userId))) return fail('unexpected')
     await store.deleteUser(userId)

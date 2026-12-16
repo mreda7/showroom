@@ -25,6 +25,21 @@ test('"Commencer" leads to sign-up', async () => {
   expect(router.state.location.pathname).toBe('/inscription')
 })
 
+test('"Essayer avec 1 photo", under "Commencer", leads to the demo without any parameter', async () => {
+  const router = open('/')
+
+  const start = await screen.findByRole('link', { name: 'Commencer' })
+  const demo = screen.getByRole('link', { name: 'Essayer avec 1 photo' })
+  const login = screen.getByRole('link', { name: 'Déjà inscrit ? Se connecter' })
+  expect(demo).toHaveAttribute('href', '/essai')
+  expect(start.compareDocumentPosition(demo)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(demo.compareDocumentPosition(login)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+  fireEvent.click(demo)
+  expect(await findTitle('Essayer avec 1 photo')).toHaveFocus()
+  expect(router.state.location).toMatchObject({ pathname: '/essai', search: '' })
+})
+
 test('Back moves the focus to the title, but the first page leaves it alone', async () => {
   const router = open('/inscription')
   expect(await findTitle('Créer mon garage')).not.toHaveFocus()

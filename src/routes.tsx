@@ -7,6 +7,7 @@ import { SessionGate } from '@/components/session-gate'
 import { SessionProvider } from '@/components/session-provider'
 import { PUBLIC } from '@/lib/session'
 import { ConfirmationPage } from '@/pages/confirmation'
+import { DemoPage } from '@/pages/demo'
 import { ErrorPage } from '@/pages/error'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { GarageNamePage } from '@/pages/garage-name'
@@ -43,6 +44,15 @@ export const routes: RouteObject[] = [
             element: (
               <GuestOnly>
                 <SignUpPage />
+              </GuestOnly>
+            ),
+          },
+          {
+            path: '/essai',
+            handle: PUBLIC,
+            element: (
+              <GuestOnly>
+                <DemoPage />
               </GuestOnly>
             ),
           },

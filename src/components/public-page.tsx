@@ -11,21 +11,23 @@ interface PublicPageProps {
   heading?: ReactNode
   children: ReactNode
   className?: string
+  /** A new value moves the focus to the title, as a new title does. By default, the title. */
+  focusKey?: string
 }
 
 /** Page without tabs, with the logo. The focus goes to a new title, so that it is announced. */
-export function PublicPage({ className, ...page }: PublicPageProps) {
-  const { title } = page
+export function PublicPage({ className, focusKey, ...page }: PublicPageProps) {
+  const key = focusKey ?? page.title
   const heading = useRef<HTMLHeadingElement>(null)
   // The browser already announces the page that it loads.
   const isFirst = useLocation() === useContext(FirstLocationContext)
-  const announced = useRef(isFirst ? title : undefined)
+  const announced = useRef(isFirst ? key : undefined)
 
   useLayoutEffect(() => {
-    if (announced.current === title) return
-    announced.current = title
+    if (announced.current === key) return
+    announced.current = key
     heading.current?.focus()
-  }, [title])
+  }, [key])
 
   return (
     <Page

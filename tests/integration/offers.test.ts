@@ -140,7 +140,7 @@ describe('the answer', () => {
           amountExclVat: 4000,
           amountInclVat: 4800,
           currency: 'eur',
-          available: false,
+          available: true,
         },
         {
           id: 'pro',
@@ -204,7 +204,7 @@ describe('the answer', () => {
     const body = result.body as { offers: { id: string; available: boolean }[] }
     expect(body.offers.map(({ id, available }) => ({ id, available }))).toEqual([
       { id: 'discovery', available: false },
-      { id: 'starter', available: false },
+      { id: 'starter', available: true },
       { id: 'pro', available: false },
     ])
   })
@@ -260,7 +260,7 @@ describe('errors', () => {
   })
 
   test.each([
-    ['a missing Price', [price('discovery'), price('pro')]],
+    ['a missing Discovery Price', [price('starter'), price('pro')]],
     ['no Price at all', []],
     ['an inactive Price', [price('discovery'), price('starter', { active: false }), price('pro')]],
     ['another currency', [price('discovery', { currency: 'usd' }), price('starter'), price('pro')]],
@@ -336,8 +336,8 @@ describe('the local function, with the simulated provider', () => {
       body.offers.map(({ id, kind, interval, available }) => [id, kind, interval, available]),
     ).toEqual([
       ['discovery', 'pack', null, true],
-      ['starter', 'subscription', 'month', false],
-      ['pro', 'subscription', 'month', false],
+      ['starter', 'subscription', 'month', true],
+      ['pro', 'subscription', 'month', true],
     ])
     for (const offer of body.offers) {
       expect(offer.currency).toBe('eur')
