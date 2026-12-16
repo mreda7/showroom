@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   start:
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: read

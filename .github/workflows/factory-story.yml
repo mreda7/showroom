@@ -34,7 +34,7 @@ concurrency:
 jobs:
   plan:
     name: Planning the tickets
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-plan.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-plan.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: read
@@ -53,7 +53,7 @@ jobs:
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket1)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: write
@@ -75,7 +75,7 @@ jobs:
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket2)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: write
@@ -97,7 +97,7 @@ jobs:
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket3)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: write
@@ -119,7 +119,7 @@ jobs:
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket4)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: write
@@ -141,7 +141,7 @@ jobs:
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket5)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: write
@@ -163,7 +163,7 @@ jobs:
     strategy:
       matrix:
         ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket6)) }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story-ticket.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: write
@@ -182,7 +182,7 @@ jobs:
     name: Final pull request
     needs: [plan, Ticket-1, Ticket-2, Ticket-3, Ticket-4, Ticket-5, Ticket-6]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-final.yml@676e43679da269f92a9fc3022de1b9843873a022 # v0.11.2
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-final.yml@76168c736d3ac69374c922cd48b9025e9d962aae # v0.11.3
     permissions:
       contents: read
       pull-requests: read
