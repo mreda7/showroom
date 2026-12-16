@@ -70,7 +70,11 @@
     // pg_cron sends no Supabase key: the function checks its own secret, `X-Cleanup-Secret`.
     "raw-uploads-cleanup": { "verify_jwt": false },
     // pg_net sends no Supabase key: the function checks its own secret, `Authorization: Bearer`.
-    "vehicle-pack-task": { "verify_jwt": false },
+    // The font of the plates is read from disk, so the deploy bundles it.
+    "vehicle-pack-task": {
+      "verify_jwt": false,
+      "static_files": ["./functions/_shared/fonts/*.ttf"],
+    },
   },
 
   // Secrets of the local Edge Functions only: hosted projects never read this file

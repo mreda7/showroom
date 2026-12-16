@@ -236,7 +236,8 @@ until the project has all of these:
   of the worker that generates the packs.
 
 The worker is the function `vehicle-pack-task`: the database calls it once for each photo and for the
-listing. To set it up, as in step 9:
+listing, which OpenAI writes with the key of step 8. With the same key, OpenAI finds the plates to
+mask and checks each final photo. To set it up, as in step 9:
 
 1. Generate one secret for each environment, and set it as the Edge Function secret
    `VEHICLE_PACK_TASK_SECRET` of that project.

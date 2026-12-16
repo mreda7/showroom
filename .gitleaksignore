@@ -1,2 +1,3 @@
-# False positive: a fictitious idempotency key (UUID) in a unit test.
+# False positives of the secret scan, one fingerprint per line (commit:file:rule:line).
+# Fictitious idempotency key (a UUID) of a unit test.
 7d729dd0adf8292dd55c3290dcf2dddf68a7f27b:src/lib/vehicle-pack.test.ts:generic-api-key:9

@@ -773,6 +773,9 @@ describe('the runner, with Supabase and the providers replaced', () => {
     preset: 'bright_studio',
     maskPlate: true,
     garageName: 'Garage du Test',
+    garagePhone: null,
+    bodyStyle: null,
+    color: null,
   }
 
   interface Fake {

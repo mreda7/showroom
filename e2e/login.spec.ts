@@ -33,6 +33,10 @@ test('a recovery only ends with a new password', async ({ accounts, context, pag
 
   await page.goto('/connexion')
   await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click()
+  // The address changes before the new screen replaces the login form, which has an Email field too.
+  await expect(
+    page.getByRole('heading', { name: 'Mot de passe oublié', exact: true }),
+  ).toBeVisible()
   await page.getByLabel('Email').fill(account.email)
   await page.getByRole('button', { name: 'Recevoir un lien' }).click()
   await expect(page.getByRole('status').first()).toContainText('Si un compte existe')
