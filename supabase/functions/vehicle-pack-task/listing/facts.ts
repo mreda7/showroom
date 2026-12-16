@@ -32,7 +32,7 @@ const YEAR = /(?<!\d)(?:19|20)\d{2}(?!\d)/g
 
 /** fr-FR, with plain spaces: `12 990`, `9 999,5`. */
 export function formatNumber(value: number): string {
-  return new Intl.NumberFormat('fr-FR').format(value).replace(/[  ]/g, ' ')
+  return new Intl.NumberFormat('fr-FR').format(value).replace(/[\u202f\u00a0]/g, ' ')
 }
 
 function text(value: unknown, max: number): string | null {
@@ -44,7 +44,7 @@ function text(value: unknown, max: number): string | null {
 function allowed(value: string, userTitle: string | null): boolean {
   if (FORBIDDEN.some((pattern) => pattern.test(value))) return false
   // A year is a fact of the code, unless it is part of the name the user typed (a Peugeot 2008).
-  const titleNumbers = userTitle?.match(/\d+/g) ?? []
+  const titleNumbers: string[] = userTitle?.match(/\d+/g) ?? []
   return (value.match(YEAR) ?? []).every((year) => titleNumbers.includes(year))
 }
 
