@@ -1,5 +1,6 @@
 import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 
+import { supabaseUrl } from '@/lib/supabase'
 import type { Decor } from '@/lib/vehicle-draft'
 
 /** The function stops at 140 s, then stores the preview: the client waits a little longer. */
@@ -19,11 +20,21 @@ export type DemoAnswer =
 
 const REFUSED_STATUSES = [400, 413, 415, 422]
 
-/** Only a web address: the preview is never shown from a `data:` URL. */
-function isWebUrl(value: unknown): value is string {
-  if (typeof value !== 'string' || !URL.canParse(value)) return false
-  const { protocol } = new URL(value)
-  return protocol === 'https:' || protocol === 'http:'
+/** The signed objects of Storage. */
+const SIGNED_PATH = '/storage/v1/object/sign/'
+
+/**
+ * The signed URL of the preview, on the project address that the browser uses: the function signs it
+ * with its own view of the project (`http://kong:8000` on the local stack). Only a Storage URL is kept,
+ * so the preview is never shown from a `data:` URL or another host.
+ */
+function previewAddress(value: unknown): string | null {
+  if (typeof value !== 'string' || !URL.canParse(value)) return null
+  const { protocol, pathname, search } = new URL(value)
+  if ((protocol !== 'https:' && protocol !== 'http:') || !pathname.startsWith(SIGNED_PATH)) {
+    return null
+  }
+  return new URL(`${pathname}${search}`, supabaseUrl).href
 }
 
 async function readFailure(error: FunctionsHttpError): Promise<DemoAnswer> {
@@ -69,9 +80,8 @@ export async function requestDemo(
     )
     if (error instanceof FunctionsHttpError) return await readFailure(error)
     if (error) return { result: 'failed' }
-    return isWebUrl(data?.previewUrl)
-      ? { result: 'preview', url: data.previewUrl }
-      : { result: 'failed' }
+    const url = previewAddress(data?.previewUrl)
+    return url ? { result: 'preview', url } : { result: 'failed' }
   } catch {
     return { result: 'failed' }
   } finally {
