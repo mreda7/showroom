@@ -1,15 +1,14 @@
 // Lists the offers with their prices, read from Stripe: the repository holds no price. Each Price is
-// checked by the catalogue of `_shared/payments.ts`, then its amount is shown excl. and incl. VAT.
+// checked by the catalogue of `_shared/payments.ts`, then its amount is shown excl. and incl. VAT. A plan
+// is available when its Price is monthly; a plan without a Price is listed, unavailable, without amounts.
 
-import { checkPrice, type Offer, vatAmounts } from '../_shared/payments.ts'
+import { checkPrice, isMonthly, type Offer, vatAmounts } from '../_shared/payments.ts'
 import type { StripePrice } from '../_shared/stripe.ts'
 
 export { FRANCE_VAT_RATE, vatAmounts } from '../_shared/payments.ts'
 
-/** A Stripe Price with the fields that only this function reads. */
-export interface ListedPrice extends StripePrice {
-  recurring?: { interval: string } | null
-}
+/** A Stripe Price, with its billing interval. */
+export type ListedPrice = StripePrice
 
 /** The Prices of the provider. Throws when the provider fails. */
 export interface Prices {
@@ -25,8 +24,6 @@ export interface Store {
 }
 
 const OFFERS: readonly Offer[] = ['discovery', 'starter', 'pro']
-/** Subscriptions open with M4-US2. */
-const SUBSCRIPTIONS_OPEN = false
 const INTERVALS: readonly string[] = ['month', 'year']
 /** Every provider call is cut here, whatever the provider does. */
 const PROVIDER_TIMEOUT_MS = 10_000
@@ -47,13 +44,14 @@ const STATUS = {
 
 type ErrorCode = keyof typeof STATUS
 
+/** Credits, interval and amounts are null for a plan that has no Price in the catalogue. */
 export interface OfferView {
   id: Offer
   kind: 'pack' | 'subscription'
-  credits: number
+  credits: number | null
   interval: 'month' | 'year' | null
-  amountExclVat: number
-  amountInclVat: number
+  amountExclVat: number | null
+  amountInclVat: number | null
   currency: 'eur'
   available: boolean
 }
@@ -92,6 +90,18 @@ async function listPrices(prices: Prices): Promise<ListedPrice[]> {
 /** The view of an offer, or `Unavailable` when its Price is missing or outside the contract. */
 function view(offer: Offer, listed: ListedPrice[], bought: boolean): OfferView {
   const price = listed.find(({ lookup_key }) => lookup_key === offer)
+  if (!price && offer !== 'discovery') {
+    return {
+      id: offer,
+      kind: 'subscription',
+      credits: null,
+      interval: null,
+      amountExclVat: null,
+      amountInclVat: null,
+      currency: 'eur',
+      available: false,
+    }
+  }
   const entry = checkPrice(offer, price)
   const amount = price?.unit_amount
   if (!price || !entry || typeof amount !== 'number' || !Number.isSafeInteger(amount)) {
@@ -108,7 +118,7 @@ function view(offer: Offer, listed: ListedPrice[], bought: boolean): OfferView {
     interval: interval as OfferView['interval'],
     ...vatAmounts(amount, price.tax_behavior),
     currency: 'eur',
-    available: pack ? !bought : SUBSCRIPTIONS_OPEN,
+    available: pack ? !bought : isMonthly(price),
   }
 }
 
