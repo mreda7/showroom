@@ -9,6 +9,7 @@ export const CHECKOUT_REFUSALS = [
   'checkout_busy',
   'rate_limited',
   'payments_unavailable',
+  'unverified',
 ] as const
 
 export type CheckoutRefusal = (typeof CHECKOUT_REFUSALS)[number]
@@ -25,6 +26,7 @@ const MESSAGES: Record<Exclude<CheckoutAnswer['result'], 'accepted'>, string> = 
   checkout_busy: 'Un paiement est déjà en cours. Réessayez dans un instant.',
   rate_limited: 'Trop de tentatives. Réessayez dans une heure.',
   payments_unavailable: 'Le paiement est momentanément indisponible. Réessayez plus tard.',
+  unverified: 'Confirmez votre adresse email pour acheter un pack.',
   network: 'Connexion impossible. Vérifiez votre réseau puis réessayez.',
   unexpected: 'Une erreur est survenue. Réessayez.',
 }

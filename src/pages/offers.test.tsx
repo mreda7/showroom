@@ -259,6 +259,7 @@ const CHECKOUT_ERRORS = [
   [409, 'checkout_busy', 'Un paiement est déjà en cours. Réessayez dans un instant.'],
   [429, 'rate_limited', 'Trop de tentatives. Réessayez dans une heure.'],
   [503, 'payments_unavailable', 'Le paiement est momentanément indisponible. Réessayez plus tard.'],
+  [403, 'unverified', 'Confirmez votre adresse email pour acheter un pack.'],
 ] as const
 
 test.each(CHECKOUT_ERRORS)('a refusal %i %s is explained', async (status, code, message) => {
@@ -305,13 +306,18 @@ test('a network failure of the Checkout is explained', async () => {
 })
 
 test('an unexpected refusal is reported with its status and code only', async () => {
-  server.answerCheckout({ status: 403, body: { error: 'unverified', detail: 'cs_test_secret' } })
+  server.answerCheckout({
+    status: 403,
+    body: { error: 'origin_not_allowed', detail: 'cs_test_secret' },
+  })
   await openOffers()
 
   fireEvent.click(choose())
 
   expect(await screen.findByRole('alert')).toHaveTextContent(UNEXPECTED)
-  expect(reportError).toHaveBeenCalledWith(new Error('Unexpected answer: checkout 403 unverified'))
+  expect(reportError).toHaveBeenCalledWith(
+    new Error('Unexpected answer: checkout 403 origin_not_allowed'),
+  )
 })
 
 test('a new press clears the previous error', async () => {
