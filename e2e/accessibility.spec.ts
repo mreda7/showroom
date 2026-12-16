@@ -19,17 +19,8 @@ const test = paymentsTest
 test.use({ colorScheme: 'dark' })
 demoTest.use({ colorScheme: 'dark' })
 
-/**
- * The tab bar sticks to the bottom of the viewport: a field that the scroll position puts behind
- * its edge is "partially obscured" for axe, though the user scrolls it into view. Target size in
- * context is checked by hand on real phones. For the analysis, the bar keeps its place at the end
- * of the page; its own targets are still checked.
- */
-const UNSTICK_TAB_BAR = 'nav[aria-label="Navigation principale"] { position: static !important; }'
-
 /** Checks the screen as it is now, and names the screen in the report of a violation. */
 async function audit(page: Page, screen: string) {
-  await page.addStyleTag({ content: UNSTICK_TAB_BAR })
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
   expect
     .soft(
