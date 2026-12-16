@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useCallback, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 
-import { Page } from '@/components/page'
-import { StepProgress } from '@/components/step-progress'
 import { useUserId } from '@/lib/session'
 import { openDraft, saveDraft, type VehicleDraft } from '@/lib/vehicle-draft'
+import { NewVehicleDetails } from '@/pages/new-vehicle-details'
 import { NewVehiclePhotos } from '@/pages/new-vehicle-photos'
 
 /** Step 2 has its own address on the same route, so the tab stays active and Back works. */
@@ -38,7 +37,25 @@ function NewVehicleSteps({ userId }: { userId: string }) {
   const stepChange: StepState = { stepChange: true }
 
   if (params.get('etape') === DETAILS_STEP) {
-    return <DetailsStep focusHeading={focusHeading} back={stepChange} />
+    // Step 2 needs a photo: a direct address, or a draft that has lost its photos, starts at step 1.
+    if (draft.photos.length === 0) return <Navigate to="/vehicules/nouveau" replace />
+    return (
+      <NewVehicleDetails
+        draft={draft}
+        onChange={change}
+        focusHeading={focusHeading}
+        back={
+          <Link
+            to="/vehicules/nouveau"
+            state={stepChange}
+            className="inline-block rounded-md py-3 text-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            <span aria-hidden>← </span>
+            Photos
+          </Link>
+        }
+      />
+    )
   }
   return (
     <NewVehiclePhotos
@@ -49,27 +66,5 @@ function NewVehicleSteps({ userId }: { userId: string }) {
         void navigate({ search: `?etape=${DETAILS_STEP}` }, { state: stepChange })
       }}
     />
-  )
-}
-
-/** Until the details of the vehicle (M2-US2-T5). */
-function DetailsStep({ focusHeading, back }: { focusHeading: boolean; back: StepState }) {
-  const heading = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    if (focusHeading) heading.current?.focus()
-  }, [focusHeading])
-
-  return (
-    <Page title="Détails" header={<StepProgress step={2} of={3} />} headingRef={heading}>
-      <Link
-        to="/vehicules/nouveau"
-        state={back}
-        className="inline-block rounded-md py-3 text-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
-      >
-        Photos
-      </Link>
-      <p className="text-muted-foreground">Bientôt disponible.</p>
-    </Page>
   )
 }
