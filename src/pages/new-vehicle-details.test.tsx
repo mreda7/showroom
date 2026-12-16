@@ -212,7 +212,7 @@ test('only the filled invalid field is an error, and it gets the focus', async (
   fireEvent.click(generate())
 
   await findTitle('Résultat')
-  expect(field('Prix')).not.toHaveAttribute('aria-invalid', 'true')
+  expect(packRequests[0]?.body.specs).toMatchObject({ year: 2019, price: 17_990 })
 })
 
 test('no value is reported', async () => {
