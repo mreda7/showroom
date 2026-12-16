@@ -6,7 +6,7 @@ import { openSession, packRequests, startAuthServer, VEHICLE_ID } from '@/test/a
 
 const USER_ID = 'fictitious-user'
 const RETRY = {
-  idempotencyKey: '1d2c3b4a-5e6f-4a70-8b9c-0d1e2f3a4b5c',
+  idempotencyKey: '1d2c3b4a-5e6f-4a70-8b9c-0d1e2f3a4b5c', // gitleaks:allow
   retryOf: VEHICLE_ID,
 }
 
