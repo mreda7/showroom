@@ -36,6 +36,7 @@ const DOCUMENTS = [
   ['/conditions', 'Conditions d’utilisation'],
   ['/confidentialite', 'Politique de confidentialité'],
   ['/mentions-legales', 'Mentions légales'],
+  ['/conditions-de-vente', 'Conditions de vente'],
 ] as const
 const MISSING = 'Ce document n’est pas encore publié.'
 const INVITATION = 'Consultez nos documents avant de créer votre compte :'
@@ -95,6 +96,7 @@ test('the privacy notice lists each processor with its location', async () => {
     ['Supabase', 'Union européenne'],
     ['Vercel', 'États-Unis'],
     ['Sentry', 'Allemagne'],
+    ['Stripe', 'Irlande'],
   ] as const) {
     const item = within(list).getByRole('heading', { name }).closest('li')
     expect(item).toHaveTextContent(location)
@@ -181,7 +183,7 @@ test('the login without Google has no such links', async () => {
   open('/connexion')
   await findTitle('Connexion')
   expect(screen.queryByText(INVITATION)).not.toBeInTheDocument()
-  expect(legalLinks()).toEqual([null, null, null])
+  expect(legalLinks()).toEqual(DOCUMENTS.map(() => null))
 })
 
 test('the welcome page links the documents', async () => {
@@ -189,5 +191,65 @@ test('the welcome page links the documents', async () => {
   await findTitle('Du parking au showroom en 2 minutes.')
   expect(legalLinks().map((link) => link?.getAttribute('href'))).toEqual(
     DOCUMENTS.map(([address]) => address),
+  )
+})
+
+test.each(DOCUMENTS)('%s links the other documents once published', async (address, title) => {
+  published.publisher = COMPANY
+  open(address)
+  await findTitle(title)
+
+  for (const [other, name] of DOCUMENTS.filter(([path]) => path !== address)) {
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', other)
+  }
+})
+
+const textOf = (heading: RegExp) => {
+  const section = screen.getByRole('heading', { name: heading }).closest('section')
+  if (!section) throw new Error(`The section ${String(heading)} is missing`)
+  return section.textContent
+}
+
+test('the terms of sale give each condition of the offers', async () => {
+  published.publisher = COMPANY
+  open('/conditions-de-vente')
+  await findTitle('Conditions de vente')
+
+  expect(textOf(/offres/i)).toMatch(/prix.*affiché avant le paiement/i)
+  expect(textOf(/prix/i)).toMatch(/hors taxes.*toutes taxes comprises/i)
+  expect(textOf(/paiement/i)).toMatch(/Stripe.*factures?.*Stripe/is)
+  expect(textOf(/packs/i)).toMatch(/n’expirent? jamais/i)
+  expect(textOf(/packs/i)).toMatch(/6 photos/)
+  expect(textOf(/livraison/i)).toMatch(/immédiate/i)
+  expect(textOf(/livraison/i)).toMatch(/pas de droit de rétractation/i)
+  const commercial = textOf(/professionnels/i)
+  for (const article of ['L441-1', 'L441-10']) {
+    expect(commercial).toMatch(
+      new RegExp(`article ${article}\\b.*\\(source :.*vérifié le .*\\d{4}\\)`, 'i'),
+    )
+  }
+  expect(textOf(/responsabilité/i)).toMatch(/responsab/i)
+  expect(textOf(/droit applicable/i)).toMatch(/droit français/i)
+})
+
+test('the terms of sale show no price: only the legal recovery indemnity is an amount', async () => {
+  published.publisher = COMPANY
+  open('/conditions-de-vente')
+  await findTitle('Conditions de vente')
+
+  const amounts = screen.getByRole('main').textContent.match(/\d[\d\s.,]*\s?€/g)
+  expect(amounts).toEqual(['40 €'])
+})
+
+test('the privacy notice gives the billing data that Stripe collects, and their retention', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  const data = textOf(/^Données utilisées$/)
+  expect(data).toMatch(/facturation.*raison sociale.*adresse.*numéro de TVA.*email.*Stripe/i)
+  expect(textOf(/^Pourquoi/)).toMatch(/facturation.*obligation légale/i)
+  expect(textOf(/^Durée de conservation$/)).toMatch(
+    /facturation.*10 ans.*article L123-22 du code de commerce/i,
   )
 })
