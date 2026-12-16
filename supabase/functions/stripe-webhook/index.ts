@@ -2,7 +2,7 @@
 // supabase/config.jsonc: verify_jwt is false (Stripe sends no Supabase key; its signature is checked).
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 
-import { chooseSubscriptionPayments } from '../_shared/payments.ts'
+import { chooseSubscriptionPayments, type Offer } from '../_shared/payments.ts'
 import {
   type BillingStore,
   handleWebhook,
@@ -27,6 +27,15 @@ const store: Store = {
       .maybeSingle<{ user_id: string }>()
     if (error) throw error
     return data?.user_id ?? null
+  },
+  async offerOf(sessionId) {
+    const { data, error } = await admin
+      .from('checkout_sessions')
+      .select('offer')
+      .eq('stripe_session_id', sessionId)
+      .maybeSingle<{ offer: Offer }>()
+    if (error) throw error
+    return data?.offer ?? null
   },
   async grant(sessionId) {
     const { error } = await admin.rpc('grant_checkout', { session: sessionId })

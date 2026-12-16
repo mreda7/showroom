@@ -1,12 +1,13 @@
-// Receives the Checkout and subscription events of Stripe. A paid session grants its credits once, from
-// the row that the function `checkout` created (`grant_checkout`); an expired or failed one closes its
-// row. A `customer.subscription.*` event stores the subscription as Stripe holds it now
+// Receives the Checkout and subscription events of Stripe. A paid Discovery session grants its credits
+// once, from the row that the function `checkout` created (`grant_checkout`); an expired or failed one
+// closes its row. A subscription session only completes or expires its row: its credits come from the
+// invoices. A `customer.subscription.*` event stores the subscription as Stripe holds it now
 // (`sync_subscription`); an `invoice.paid` of a creation or a renewal grants the credits of the plan
 // once, until the end of the paid period (`grant_invoice`). The user is always the one of the Stripe
 // customer. Any error answers 5xx, so Stripe delivers the event again; an event that can never apply
 // answers 200 and is ignored, so Stripe stops. Only Stripe IDs are read: never the billing details.
 
-import { type SubscriptionPayments } from '../_shared/payments.ts'
+import { type Offer, type SubscriptionPayments } from '../_shared/payments.ts'
 import { STRIPE_VERSION } from '../_shared/stripe.ts'
 import {
   grantsCredits,
@@ -68,10 +69,12 @@ export interface Billing {
 export interface Store {
   /** The user of the row of this Checkout session, or null when there is none. */
   ownerOf(sessionId: string): Promise<string | null>
+  /** The offer of the row of this Checkout session, or null when there is none. */
+  offerOf(sessionId: string): Promise<Offer | null>
   /** Grants the credits of the row once, in one transaction, and completes it. Throws `UnknownSession`. */
   grant(sessionId: string): Promise<void>
   /** Moves the row, only if it is still `open`. */
-  close(sessionId: string, status: 'expired' | 'failed'): Promise<void>
+  close(sessionId: string, status: 'complete' | 'expired' | 'failed'): Promise<void>
 }
 
 // The scheme of the `Stripe-Signature` header, checked on 2026-12-16:
@@ -88,6 +91,11 @@ const GRANTS: readonly string[] = [
 const CLOSES: Readonly<Record<string, 'expired' | 'failed'>> = {
   'checkout.session.expired': 'expired',
   'checkout.session.async_payment_failed': 'failed',
+}
+/** A subscription session: the status of its row, and nothing else. */
+const SUBSCRIPTION_CLOSES: Readonly<Record<string, 'complete' | 'expired'>> = {
+  'checkout.session.completed': 'complete',
+  'checkout.session.expired': 'expired',
 }
 
 const SUBSCRIPTION_EVENTS: readonly string[] = [
@@ -232,14 +240,23 @@ async function handleCheckout(event: StripeEvent, store: Store): Promise<Respons
   const closes = CLOSES[event.type]
   const session = readSession(event.object)
   if (!session) return ignore('invalid_event')
-  if (session.mode !== 'payment') return ignore('other_mode')
+  const subscription = session.mode === 'subscription'
+  if (session.mode !== 'payment' && !subscription) return ignore('other_mode')
 
   // The row of the server decides who is credited; the event must name the same user.
   const owner = await store.ownerOf(session.id)
   if (!owner) return ignore('unknown_session')
   if (session.clientReferenceId !== owner) return ignore('wrong_user')
+  // The row also decides the mode: only Discovery is a payment.
+  const offer = await store.offerOf(session.id)
+  if ((offer === 'discovery') === subscription) return ignore('other_mode')
 
-  if (closes) {
+  if (subscription) {
+    // Never a grant: the credits of a subscription come from `invoice.paid`.
+    const status = SUBSCRIPTION_CLOSES[event.type]
+    if (!status) return ignore('other_event')
+    await store.close(session.id, status)
+  } else if (closes) {
     await store.close(session.id, closes)
   } else if (
     grants &&
