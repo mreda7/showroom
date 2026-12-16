@@ -368,7 +368,7 @@ describe('the cleanup of the demo files', () => {
     await rollBackAfter(db, async () => {
       await db.query(
         `insert into storage.objects (bucket_id, name, created_at)
-        select 'demo', 'probe-' || n || '.jpg', now() - make_interval(hours => 24 + n)
+        select 'demo', 'probe-' || n || '.jpg', now() - make_interval(years => 10, hours => n)
         from generate_series(1, 1001) as n`,
       )
 
