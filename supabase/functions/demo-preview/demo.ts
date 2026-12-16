@@ -42,8 +42,8 @@ export type RefusalCode = (typeof REFUSAL_CODES)[number]
 
 /** The four demo operations, with the service role. Nothing else of the database. */
 export interface DemoStore {
-  /** The ID of a new attempt in progress. Throws `Refused`. */
-  reserve(ipHmac: string, cap: number): Promise<string>
+  /** The ID of a new attempt in progress, with the campaign of its address. Throws `Refused`. */
+  reserve(ipHmac: string, cap: number, campaign?: Campaign): Promise<string>
   /** False when the attempt had already ended. */
   finish(id: string, succeeded: boolean): Promise<boolean>
   /** Writes `demo/<id>.jpg`. */
@@ -63,6 +63,24 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers':
     'authorization, apikey, content-type, x-client-info, x-demo-decor, x-demo-simulate, x-demo-test-ip',
+}
+
+/** The campaign keys of the address, as the client sends them; the database keeps the valid values. */
+export type Campaign = Partial<Record<(typeof CAMPAIGN_KEYS)[number], string>>
+const CAMPAIGN_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'] as const
+
+/**
+ * The campaign values of the query, or nothing. `campaign_of()` keeps the valid ones: a wrong value is
+ * dropped, never refused. They are never logged.
+ */
+function campaignOf(request: Request): Campaign | undefined {
+  const query = new URL(request.url).searchParams
+  const campaign: Campaign = {}
+  for (const key of CAMPAIGN_KEYS) {
+    const value = query.get(key)
+    if (value) campaign[key] = value
+  }
+  return Object.keys(campaign).length > 0 ? campaign : undefined
 }
 
 const DECORS: readonly string[] = ['modern_showroom', 'bright_studio', 'clean_outdoor']
@@ -179,7 +197,7 @@ export async function handleDemo(request: Request, deps: Deps): Promise<Response
 
     let id: string
     try {
-      id = await store.reserve(hmac, cap)
+      id = await store.reserve(hmac, cap, campaignOf(request))
     } catch (error) {
       if (error instanceof Refused) return fail(error.code)
       throw error

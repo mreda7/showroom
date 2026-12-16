@@ -1,5 +1,7 @@
 import { isAuthError, isAuthSessionMissingError, type SupabaseClient } from '@supabase/supabase-js'
 
+import type { Campaign } from '@/lib/campaign'
+
 /** Why the server refused. Whatever depends on the account is `accepted` instead. */
 export type Refusal =
   | 'disposable_email'
@@ -89,21 +91,33 @@ interface SignUpFields {
   garageName: string
   email: string
   password: string
+  /** Stored with the account by the server. */
+  campaign?: Campaign
 }
 
 /** Never reads the user of the answer: it differs when the address already has an account. */
 export function signUp(
   client: SupabaseClient,
-  { garageName, email, password }: SignUpFields,
+  { garageName, email, password, campaign }: SignUpFields,
   origin: string,
 ): Promise<Answer> {
+  const data = campaign ? { garage_name: garageName, utm: campaign } : { garage_name: garageName }
   return askForEmail(() =>
     client.auth.signUp({
       email,
       password,
-      options: { data: { garage_name: garageName }, emailRedirectTo: confirmationPage(origin) },
+      options: { data, emailRedirectTo: confirmationPage(origin) },
     }),
   )
+}
+
+/**
+ * After a first sign-in with Google: the server stores the campaign with the account, if the account
+ * has none and is less than an hour old. The server merges the metadata. Best effort: a failure is
+ * ignored, and never reported, as the report would hold the values.
+ */
+export async function sendCampaign(client: SupabaseClient, campaign: Campaign): Promise<void> {
+  await ask(() => client.auth.updateUser({ data: { utm: campaign } }))
 }
 
 export function resendConfirmation(

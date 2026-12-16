@@ -26,7 +26,15 @@ Create two projects in an EU region, one for preview and one for production. The
 
 The emails lead to `/confirmation` and `/nouveau-mot-de-passe`, and Google to the form where the user
 started. In production, the exact list is `https://<production address>` followed by `/confirmation`,
-`/nouveau-mot-de-passe`, `/connexion` and `/inscription`.
+`/nouveau-mot-de-passe`, `/connexion`, `/inscription`, `/connexion?**` and `/inscription?**`.
+
+The last two bring the user back from Google with the campaign of the address (`utm_source`,
+`utm_medium`, `utm_campaign`): an exact address does not match a query string. `**` matches any
+characters ([redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), checked on 2026-12-16,
+to check again with each change of this list; the dashboard change is tracked in BON-308). The application then sends the
+campaign with `auth.updateUser({ data: { utm } })`, which merges it with the existing metadata
+([updateUser](https://supabase.com/docs/reference/javascript/auth-updateuser); checked on the local
+stack on 2026-12-16 by `tests/integration/garage-profiles.test.ts`).
 
 Production never lists `localhost`, nor a `vercel.app` address other than its own. An address that is
 not listed is replaced by the site URL.

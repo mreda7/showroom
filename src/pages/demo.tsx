@@ -1,11 +1,12 @@
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react'
 import { cn } from 'cn'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { PublicPage } from '@/components/public-page'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { readCampaign } from '@/lib/campaign'
 import { requestDemo } from '@/lib/demo'
 import { PHOTO_FAILURES } from '@/lib/photos/messages'
 import { processPhoto } from '@/lib/photos/process'
@@ -54,6 +55,7 @@ export function DemoPage() {
   const [preparing, setPreparing] = useState(false)
   const [decor, setDecor] = useState<Decor>()
   const request = useRef<AbortController>(undefined)
+  const { search } = useLocation()
   const decorHeading = useId()
   const inputId = useId()
 
@@ -89,7 +91,13 @@ export function DemoPage() {
     setStep({ kind: 'processing' })
     const controller = new AbortController()
     request.current = controller
-    const answer = await requestDemo(supabase, photo.blob, decor, controller.signal)
+    const answer = await requestDemo(
+      supabase,
+      photo.blob,
+      decor,
+      controller.signal,
+      readCampaign(search),
+    )
     if (controller.signal.aborted) return
     if (answer.result === 'preview') setStep({ kind: 'result', url: answer.url })
     else if (answer.result === 'refused') {

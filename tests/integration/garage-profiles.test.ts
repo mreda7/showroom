@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { createClient } from '@supabase/supabase-js'
 import type { Client } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, test } from 'vitest'
 
 import { createTestActors, type TestActors } from './support/actors'
 import { openDatabase, rollBackAfter } from './support/database'
@@ -372,4 +373,177 @@ test('two profiles cannot share a Stripe customer', async () => {
 
     await expect(update(actors.userB.id)).rejects.toMatchObject({ code: '23505' })
   })
+})
+
+describe('the campaign of the sign-up', () => {
+  const UTM = { utm_source: 'salon', utm_medium: 'print', utm_campaign: 'spring-2027' }
+  const createdIds: string[] = []
+
+  afterAll(async () => {
+    for (const id of createdIds) await actors.admin.auth.admin.deleteUser(id)
+  })
+
+  /** A confirmed user created with this metadata, and a client signed in as this user. */
+  async function createUser(metadata?: object) {
+    const credentials = { email: newTestEmail(), password: crypto.randomUUID() }
+    const { data, error } = await actors.admin.auth.admin.createUser({
+      ...credentials,
+      email_confirm: true,
+      user_metadata: metadata,
+    })
+    if (error) throw error
+    createdIds.push(data.user.id)
+    const { apiUrl, publishableKey } = inject('stack')
+    const client = createClient(apiUrl, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    const signedIn = await client.auth.signInWithPassword(credentials)
+    if (signedIn.error) throw signedIn.error
+    return { id: data.user.id, client }
+  }
+
+  const utmOf = async (userId: string) => (await readProfile(userId)).utm
+
+  test('valid values are stored with the account', async () => {
+    const { id } = await createUser({ garage_name: 'Garage Test', utm: UTM })
+
+    expect(await readProfile(id)).toMatchObject({ garage_name: 'Garage Test', utm: UTM })
+  })
+
+  test('values are lowered, and invalid ones and other keys dropped', async () => {
+    const { id } = await createUser({
+      garage_name: 'Garage Test',
+      utm: { utm_source: 'Salon', utm_medium: 'a@b', utm_term: 'used car', gclid: 'abc' },
+    })
+
+    expect(await utmOf(id)).toEqual({ utm_source: 'salon' })
+  })
+
+  test.each([
+    ['no utm', { garage_name: 'Garage Test' }],
+    ['invalid values only', { garage_name: 'Garage Test', utm: { utm_source: '=1+1' } }],
+    ['a list', { garage_name: 'Garage Test', utm: ['salon'] }],
+    ['a string', { garage_name: 'Garage Test', utm: 'salon' }],
+  ])('%s gives a null utm, and the sign-up succeeds', async (_case, metadata) => {
+    const { id } = await createUser(metadata)
+
+    expect(await readProfile(id)).toMatchObject({ garage_name: 'Garage Test', utm: null })
+  })
+
+  test('the stored value is always a valid campaign', async () => {
+    await rollBackAfter(db, async () => {
+      await expect(
+        db.query(
+          `update public.garage_profiles set utm = '{"utm_source": "Salon"}' where user_id = $1`,
+          [actors.userA.id],
+        ),
+      ).rejects.toMatchObject({ code: '23514' })
+    })
+    await rollBackAfter(db, async () => {
+      await expect(
+        db.query(
+          `update public.garage_profiles set utm = '{"utm_source": "@"}' where user_id = $1`,
+          [actors.userA.id],
+        ),
+      ).rejects.toMatchObject({ code: '23514' })
+    })
+  })
+
+  describe('after a first sign-in with Google', () => {
+    test('an update of the metadata within the hour sets the campaign, and keeps the metadata', async () => {
+      const user = await createUser({ full_name: 'Fictitious Name' })
+      const before = await readProfile(actors.userB.id)
+
+      const { error } = await user.client.auth.updateUser({ data: { utm: UTM } })
+
+      expect(error).toBeNull()
+      expect(await utmOf(user.id)).toEqual(UTM)
+      expect(await readProfile(actors.userB.id)).toEqual(before)
+      const { data } = await actors.admin.auth.admin.getUserById(user.id)
+      expect(data.user?.user_metadata).toMatchObject({ full_name: 'Fictitious Name', utm: UTM })
+    })
+
+    test('a second update never overwrites the first campaign', async () => {
+      const user = await createUser()
+      await user.client.auth.updateUser({ data: { utm: UTM } })
+
+      const { error } = await user.client.auth.updateUser({
+        data: { utm: { utm_source: 'other' } },
+      })
+
+      expect(error).toBeNull()
+      expect(await utmOf(user.id)).toEqual(UTM)
+    })
+
+    test('the campaign of an email sign-up is never replaced', async () => {
+      const user = await createUser({ garage_name: 'Garage Test', utm: UTM })
+
+      await user.client.auth.updateUser({ data: { utm: { utm_source: 'other' } } })
+
+      expect(await utmOf(user.id)).toEqual(UTM)
+    })
+
+    test('a profile older than an hour is never attributed', async () => {
+      const user = await createUser()
+      await db.query(
+        `update public.garage_profiles set created_at = now() - interval '61 minutes' where user_id = $1`,
+        [user.id],
+      )
+
+      const { error } = await user.client.auth.updateUser({ data: { utm: UTM } })
+
+      expect(error).toBeNull()
+      expect(await utmOf(user.id)).toBeNull()
+    })
+
+    test('invalid values set nothing, and the update succeeds', async () => {
+      const user = await createUser()
+
+      const { error } = await user.client.auth.updateUser({ data: { utm: { utm_source: '@' } } })
+
+      expect(error).toBeNull()
+      expect(await utmOf(user.id)).toBeNull()
+    })
+
+    test('the trigger is not executable by any role', async () => {
+      const { rows } = await db.query(
+        `select role from unnest(array['public', 'anon', 'authenticated', 'service_role']) as role
+        where has_function_privilege(role, 'public.set_garage_campaign()', 'execute')`,
+      )
+      expect(rows).toEqual([])
+    })
+  })
+})
+
+test.each<[string, unknown]>([
+  ['a full campaign', { utm_source: 'salon', utm_medium: 'print', utm_campaign: 'spring-2027' }],
+  ['one key of 64 characters', { utm_source: 'a'.repeat(64) }],
+  ['65 characters', { utm_source: 'a'.repeat(65) }],
+  ['uppercase', { utm_source: 'Salon' }],
+  ['spaces around', { utm_source: ' salon' }],
+  ['a leading -', { utm_source: '-salon' }],
+  ['an @', { utm_source: 'a@b' }],
+  ['a line break at the end', { utm_source: 'salon\n' }],
+  ['a number', { utm_source: 1 }],
+  ['a JSON null value', { utm_source: null }],
+  ['another key', { utm_source: 'salon', utm_term: 'x' }],
+  ['an empty object', {}],
+  ['a list', ['salon']],
+  ['a string', 'salon'],
+  ['a JSON null', null],
+])('the column accepts %s exactly when campaign_of gives it back', async (_case, utm) => {
+  const value = JSON.stringify(utm)
+  const { rows } = await db.query<{ valid: boolean }>(
+    'select public.campaign_of($1::jsonb) is not distinct from $1::jsonb as valid',
+    [value],
+  )
+  const update = rollBackAfter(db, () =>
+    db.query('update public.garage_profiles set utm = $2::jsonb where user_id = $1', [
+      actors.userA.id,
+      value,
+    ]),
+  )
+
+  if (rows[0]?.valid) await expect(update).resolves.toBeDefined()
+  else await expect(update).rejects.toMatchObject({ code: '23514' })
 })

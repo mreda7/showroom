@@ -291,3 +291,33 @@ test('the privacy notice gives the billing data that Stripe collects, and their 
     /facturation.*10 ans.*article L123-22 du code de commerce/i,
   )
 })
+
+test('the privacy notice gives the origin of the sign-up, without any tracker', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  expect(textOf(/^Données utilisées$/)).toContain(
+    'Origine de votre inscription : la source, le support et la campagne indiqués dans l’adresse qui vous a amené (paramètres utm), enregistrés avec le compte.',
+  )
+  expect(textOf(/^Pourquoi/)).toContain(
+    'Mesurer quelles campagnes amènent des inscriptions, sans traceur publicitaire : intérêt légitime.',
+  )
+  expect(textOf(/^Durée de conservation$/)).toContain('Origine de l’inscription : avec le compte.')
+  expect(textOf(/^Stockage sur votre appareil$/)).toMatch(
+    /ni cookie publicitaire, ni mesure d’audience.*campagnes.*paramètres de l’adresse.*rien.*appareil/i,
+  )
+})
+
+test('the privacy notice gives the steps of use, and how long they are kept', async () => {
+  published.publisher = COMPANY
+  open('/confidentialite')
+  await findTitle('Politique de confidentialité')
+
+  expect(textOf(/^Données utilisées$/)).toContain(
+    'Étapes de votre utilisation : essai, inscription, premier pack gratuit, début de paiement et paiement, avec leur date.',
+  )
+  expect(textOf(/^Durée de conservation$/)).toContain(
+    'Étapes d’utilisation : 13 mois ; le lien avec le compte disparaît avec lui.',
+  )
+})

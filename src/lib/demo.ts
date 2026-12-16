@@ -1,5 +1,6 @@
 import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 
+import type { Campaign } from '@/lib/campaign'
 import { supabaseUrl } from '@/lib/supabase'
 import type { Decor } from '@/lib/vehicle-draft'
 
@@ -54,13 +55,15 @@ async function readFailure(error: FunctionsHttpError): Promise<DemoAnswer> {
 /**
  * Sends one prepared photo and a decor to the anonymous function `demo-preview`, which answers once the
  * watermarked preview is ready. Gives up after `DEMO_TIMEOUT_MS`, or when `signal` aborts. Nothing is
- * logged: neither the photo nor the URL.
+ * logged: neither the photo nor the URL. The campaign of the address goes as query parameters only:
+ * without one, the call is unchanged.
  */
 export async function requestDemo(
   client: SupabaseClient,
   photo: Blob,
   decor: Decor,
   signal?: AbortSignal,
+  campaign?: Campaign,
 ): Promise<DemoAnswer> {
   const controller = new AbortController()
   const stop = () => {
@@ -70,8 +73,9 @@ export async function requestDemo(
   if (signal?.aborted) stop()
   signal?.addEventListener('abort', stop)
   try {
+    const query = campaign ? `?${new URLSearchParams(campaign).toString()}` : ''
     const { data, error } = await client.functions.invoke<{ previewUrl?: unknown }>(
-      'demo-preview',
+      `demo-preview${query}`,
       {
         body: photo,
         headers: { 'Content-Type': 'image/jpeg', 'X-Demo-Decor': decor },
