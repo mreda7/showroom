@@ -16,6 +16,7 @@ import { LoginPage } from '@/pages/login'
 import { NewPasswordPage } from '@/pages/new-password'
 import { NewVehiclePage } from '@/pages/new-vehicle'
 import { NotFoundPage } from '@/pages/not-found'
+import { OffersPage } from '@/pages/offers'
 import { SignUpPage } from '@/pages/sign-up'
 import { VehicleResultPage } from '@/pages/vehicle-result'
 import { VehiclesPage } from '@/pages/vehicles'
@@ -79,6 +80,7 @@ export const routes: RouteObject[] = [
           { path: '/vehicules/nouveau', element: <NewVehiclePage /> },
           { path: '/vehicules/:id', element: <VehicleResultPage /> },
           { path: '/vehicules', element: <VehiclesPage /> },
+          { path: '/offres', element: <OffersPage /> },
         ],
       },
       { path: '*', handle: PUBLIC, element: <NotFoundPage /> },
