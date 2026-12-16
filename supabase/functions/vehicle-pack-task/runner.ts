@@ -91,7 +91,10 @@ function json(body: object, status: number): Response {
 }
 
 /** Logs only the code and the status: never a path, a user, a note or a provider message. */
-function fail(error: 'unauthorized' | 'invalid_input' | 'method_not_allowed' | 'unexpected', status: number) {
+function fail(
+  error: 'unauthorized' | 'invalid_input' | 'method_not_allowed' | 'unexpected',
+  status: number,
+) {
   console.error(JSON.stringify({ error, status }))
   return json({ error }, status)
 }
