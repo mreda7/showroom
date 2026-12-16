@@ -33,7 +33,7 @@ test.describe('the pack of a vehicle', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a trial dealer generates a pack, closes the app, then downloads the photos and copies the listing', async ({
+  test('a trial dealer generates a pack, closes the app, then downloads the photos and copies the listing', async ({
     context,
     packDealer,
     page,
@@ -90,7 +90,7 @@ test.describe('the pack of a vehicle', () => {
   })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a failed generation returns the credit', async ({ packDealer, page }) => {
+  test('a failed generation returns the credit', async ({ packDealer, page }) => {
     test.setTimeout(3 * GENERATION_TIMEOUT)
     await startPack(page, packDealer, 'Première main. [simulate:listing-fail]')
 

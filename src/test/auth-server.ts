@@ -163,6 +163,11 @@ export const packRequests: PackRequest[] = []
 export const vehicleReads: URLSearchParams[] = []
 /** The paths of `showroom-outputs` whose signed URL the browser asked for, in order. */
 export const outputSignRequests: { path: string; expiresIn: unknown }[] = []
+/** The paths of `showroom-outputs` that the browser fetched through a signed URL, in order. */
+export const outputFetches: string[] = []
+
+/** The bytes that Storage gives for an object of `showroom-outputs`. */
+export const outputBytes = (path: string) => new TextEncoder().encode(`photo ${path}`)
 
 /** Stands for the auth server: the real client runs, only the network is replaced. */
 export function startAuthServer() {
@@ -179,6 +184,10 @@ export function startAuthServer() {
   packRequests.length = 0
   vehicleReads.length = 0
   outputSignRequests.length = 0
+  outputFetches.length = 0
+  const outputSignAnswers: Answer[] = []
+  const failedOutputFetches = new Map<string, Answer>()
+  let heldOutputFetches: Promise<void> | undefined
   const packAnswers: Answer[] = []
   let packAnswer: Answer = { status: 200, body: { vehicleId: VEHICLE_ID, status: 'processing' } }
   const vehicleAnswers: Answer[] = []
@@ -285,9 +294,22 @@ export function startAuthServer() {
       return respond(vehicleAnswers.shift() ?? vehicleAnswer)
     }
     const outputSigned = /^\/storage\/v1\/object\/sign\/showroom-outputs\/(.+)$/.exec(path)
+    if (outputSigned?.[1] && (init?.method ?? 'GET') === 'GET') {
+      const object = decodeURIComponent(outputSigned[1])
+      outputFetches.push(object)
+      if (heldOutputFetches) await heldOutputFetches
+      const failure = failedOutputFetches.get(object)
+      if (failure) return respond(failure)
+      return new Response(outputBytes(object), {
+        status: 200,
+        headers: { 'Content-Type': 'image/jpeg' },
+      })
+    }
     if (outputSigned?.[1]) {
+      const next = outputSignAnswers.shift()
       const { expiresIn } = JSON.parse(String(init?.body)) as { expiresIn: unknown }
       outputSignRequests.push({ path: decodeURIComponent(outputSigned[1]), expiresIn })
+      if (next) return respond(next)
       return respond({
         status: 200,
         body: { signedURL: `/object/sign/showroom-outputs/${outputSigned[1]}?token=output-token` },
@@ -427,6 +449,25 @@ export function startAuthServer() {
     /** The next reads of the vehicles get these answers, in order, then the usual one. */
     answerNextVehicles: (...next: Answer[]) => {
       vehicleAnswers.push(...next)
+    },
+    /** The answer of Storage to the next signed URLs of `showroom-outputs`, in order, then one each. */
+    answerNextOutputSigns: (...next: Answer[]) => {
+      outputSignAnswers.push(...next)
+    },
+    /** The fetch of this object of `showroom-outputs` gets this answer. By default, its bytes. */
+    failOutputFetch: (path: string, next: Answer) => {
+      failedOutputFetches.set(path, next)
+    },
+    /** The fetches of `showroom-outputs` wait, until the function that it returns is called. */
+    holdOutputFetches: () => {
+      let release = () => {}
+      heldOutputFetches = new Promise((resolve) => {
+        release = resolve
+      })
+      return () => {
+        heldOutputFetches = undefined
+        release()
+      }
     },
     /** The answer of Storage to a signed URL. By default, it gives one. */
     answerSign: (next: Answer) => {
