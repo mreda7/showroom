@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 
 import { Page } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { choseSubscription } from '@/lib/checkout'
+import { chosenKind, type CheckoutKind } from '@/lib/checkout'
 import { reportError } from '@/lib/monitoring'
 import { CHECKOUT_SESSION_ID, readPaymentStatus, type PaymentStatus } from '@/lib/payment-status'
 import { readSubscription } from '@/lib/subscription'
@@ -37,13 +37,29 @@ async function readSubscribed(): Promise<{ subscribed: true } | Exclude<PaymentS
 }
 
 /**
+ * One read for the session. Without the kind of the offer, both: a subscription session never
+ * writes a ledger entry, and a pack session never adds a subscription.
+ */
+async function readSession(
+  sessionId: string,
+  kind: CheckoutKind | null,
+): Promise<Exclude<Shown, 'slow' | 'error'> | Exclude<PaymentStatus, object>> {
+  if (kind === 'subscription') return readSubscribed()
+  const credits = await readCredits(sessionId)
+  if (kind === 'pack' || typeof credits === 'object') return credits
+  const subscribed = await readSubscribed()
+  if (typeof subscribed === 'object') return subscribed
+  return credits === 'pending' ? subscribed : credits
+}
+
+/**
  * Reads the ledger entry of the Checkout session, or the subscription of the user, every 2 s for
  * 60 s. `slow` once the wait is over, `error` after a few failed reads in a row: both stop the reads
  * until `retry`.
  */
 function usePaymentStatus(
   sessionId: string,
-  isSubscription: boolean,
+  kind: CheckoutKind | null,
 ): { shown: Shown; retry: () => void } {
   const [shown, setShown] = useState<Shown>('pending')
   const [attempt, setAttempt] = useState(0)
@@ -54,7 +70,7 @@ function usePaymentStatus(
     let failures = 0
     const deadline = Date.now() + WAIT_MS
     const read = async () => {
-      const answer = isSubscription ? await readSubscribed() : await readCredits(sessionId)
+      const answer = await readSession(sessionId, kind)
       if (!isCurrent) return
       if (typeof answer === 'object') {
         setShown(answer)
@@ -76,7 +92,7 @@ function usePaymentStatus(
       isCurrent = false
       clearTimeout(timer)
     }
-  }, [sessionId, isSubscription, attempt])
+  }, [sessionId, kind, attempt])
 
   const retry = () => {
     setShown('pending')
@@ -91,9 +107,7 @@ export function PaymentPage() {
   const [searchParams] = useSearchParams()
   const sessionId = searchParams.get('session_id') ?? ''
   if (!CHECKOUT_SESSION_ID.test(sessionId)) return <InvalidLink />
-  return (
-    <PaymentStatus key={sessionId} sessionId={sessionId} isSubscription={choseSubscription()} />
-  )
+  return <PaymentStatus key={sessionId} sessionId={sessionId} kind={chosenKind()} />
 }
 
 function InvalidLink() {
@@ -113,14 +127,14 @@ function InvalidLink() {
   )
 }
 
-function PaymentStatus({
-  sessionId,
-  isSubscription,
-}: {
-  sessionId: string
-  isSubscription: boolean
-}) {
-  const { shown, retry } = usePaymentStatus(sessionId, isSubscription)
+const PENDING_TEXT: Record<CheckoutKind | 'unknown', string> = {
+  pack: 'Vos packs seront ajoutés dès la confirmation du paiement.',
+  subscription: 'Votre abonnement sera activé dès la confirmation du paiement.',
+  unknown: 'Votre achat sera pris en compte dès la confirmation du paiement.',
+}
+
+function PaymentStatus({ sessionId, kind }: { sessionId: string; kind: CheckoutKind | null }) {
+  const { shown, retry } = usePaymentStatus(sessionId, kind)
   const heading = useRef<HTMLHeadingElement>(null)
   const isConfirmed = typeof shown === 'object'
   // The button that was pressed goes away: the focus goes back to the heading.
@@ -172,9 +186,7 @@ function PaymentStatus({
       ) : (
         <div className="space-y-3">
           <p role="status" className="text-muted-foreground">
-            {isSubscription
-              ? 'Votre abonnement sera activé dès la confirmation du paiement.'
-              : 'Vos packs seront ajoutés dès la confirmation du paiement.'}
+            {PENDING_TEXT[kind ?? 'unknown']}
           </p>
           {shown === 'slow' && (
             <>

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { rememberOffer } from '@/lib/checkout'
 import { reportError } from '@/lib/monitoring'
 import { DRAFT_KEY } from '@/lib/vehicle-draft'
 import {
@@ -44,6 +45,8 @@ let server: ReturnType<typeof startAuthServer>
 beforeEach(() => {
   server = startAuthServer()
   openSession()
+  // The offer chosen in this tab: the Discovery Pack, unless a test says otherwise.
+  rememberOffer('discovery')
 })
 
 afterEach(() => {
@@ -352,4 +355,50 @@ test('after choosing the Discovery Pack, the page reads the ledger again, not th
   })
   expect(screen.getByText(PENDING_TEXT)).toBeVisible()
   expect(subscriptionRequests).toHaveLength(0)
+})
+
+const UNKNOWN_TEXT = 'Votre achat sera pris en compte dès la confirmation du paiement.'
+
+test.each([
+  ['storage holds no offer', () => sessionStorage.clear()],
+  [
+    'storage is off',
+    () => {
+      // Only the offer: the session of the user lives in storage too.
+      const getItem = Storage.prototype.getItem
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+        if (key === 'showroom:checkout-offer') throw new Error('SecurityError')
+        return getItem.call(this, key)
+      })
+    },
+  ],
+])(
+  'when %s, the page reads both the ledger and the subscriptions, and a subscription confirms it',
+  async (_, forget) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    forget()
+    open(`/paiement?session_id=${SUBSCRIPTION_SESSION}`)
+    await findTitle(PENDING)
+    await waitFor(() => {
+      expect(subscriptionRequests).toHaveLength(1)
+    })
+    expect(ledgerRequests).toHaveLength(1)
+    expect(screen.getByText(UNKNOWN_TEXT)).toHaveAttribute('role', 'status')
+
+    server.answerSubscriptions(subscriptionRows({ status: 'active' }))
+    await vi.advanceTimersByTimeAsync(2_000)
+
+    expect(await screen.findByText(ACTIVATED)).toBeVisible()
+    expect(screen.queryByText(/packs ajoutés/)).not.toBeInTheDocument()
+  },
+)
+
+test('when storage holds no offer, a ledger entry of the session confirms the packs', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  sessionStorage.clear()
+  server.answerLedger(ledgerEntry(7))
+  open(ADDRESS)
+
+  expect(await screen.findByText('7 packs ajoutés à votre solde.')).toBeVisible()
+  expect(screen.queryByText(ACTIVATED)).not.toBeInTheDocument()
 })

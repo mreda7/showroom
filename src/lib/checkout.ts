@@ -46,17 +46,24 @@ export function rememberOffer(offer: OfferId) {
   try {
     sessionStorage.setItem(CHOSEN_KEY, offer)
   } catch {
-    // Storage off: the return page reads the ledger, as for the Discovery Pack.
+    // Storage off: the return page does not know the offer, and reads both the ledger and the subscriptions.
   }
 }
 
-/** Whether the last offer chosen in this tab is a subscription. */
-export function choseSubscription(): boolean {
+/** What a Checkout session buys: credits once, or a subscription. */
+export type CheckoutKind = 'pack' | 'subscription'
+
+/**
+ * The kind of the last offer chosen in this tab, or `null` when the tab does not know it: storage
+ * off or cleared, or a return opened in another tab or browser.
+ */
+export function chosenKind(): CheckoutKind | null {
   try {
     const offer = sessionStorage.getItem(CHOSEN_KEY)
-    return offer === 'starter' || offer === 'pro'
+    if (offer === 'starter' || offer === 'pro') return 'subscription'
+    return offer === 'discovery' ? 'pack' : null
   } catch {
-    return false
+    return null
   }
 }
 
