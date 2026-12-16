@@ -17,6 +17,7 @@ import { NewPasswordPage } from '@/pages/new-password'
 import { NewVehiclePage } from '@/pages/new-vehicle'
 import { NotFoundPage } from '@/pages/not-found'
 import { SignUpPage } from '@/pages/sign-up'
+import { VehicleResultPage } from '@/pages/vehicle-result'
 import { VehiclesPage } from '@/pages/vehicles'
 import { VerifyEmailPage } from '@/pages/verify-email'
 
@@ -75,6 +76,7 @@ export const routes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { path: '/vehicules/nouveau', element: <NewVehiclePage /> },
+          { path: '/vehicules/:id', element: <VehicleResultPage /> },
           { path: '/vehicules', element: <VehiclesPage /> },
         ],
       },

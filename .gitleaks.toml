@@ -1,0 +1,8 @@
+# Secret scan: the default rules, and the false positives allowed by value, so that a squash or a
+# rebase keeps them allowed (a .gitleaksignore fingerprint is tied to one commit).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fictitious idempotency key (a UUID) of a unit test"
+regexes = ['''^1d2c3b4a-5e6f-4a70-8b9c-0d1e2f3a4b5c$''']
