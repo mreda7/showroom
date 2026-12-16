@@ -199,6 +199,9 @@ export const outputFetches: string[] = []
 /** The body of each call of the function `delete-vehicle`, in order. */
 export const deleteVehicleRequests: unknown[] = []
 
+/** The owner header and the body of each call of the function `delete-account`, in order. */
+export const deleteAccountRequests: { owner: string | null; body: unknown }[] = []
+
 /** The paths of every Edge Function or `rpc` call of the browser, in order. */
 export const serverCalls: string[] = []
 
@@ -224,6 +227,8 @@ export function startAuthServer() {
   outputBatchSigns.length = 0
   serverCalls.length = 0
   deleteVehicleRequests.length = 0
+  deleteAccountRequests.length = 0
+  let deleteAccountAnswer: Answer = { status: 200, body: { deleted: true } }
   let deleteVehicleAnswer: Answer = { status: 200, body: { deleted: VEHICLE_ID } }
   let outputBatchAnswer: Answer | undefined
   const outputSignAnswers: Answer[] = []
@@ -334,6 +339,13 @@ export function startAuthServer() {
     if (path === '/functions/v1/delete-vehicle') {
       deleteVehicleRequests.push(JSON.parse(String(init?.body)) as unknown)
       return respond(deleteVehicleAnswer)
+    }
+    if (path === '/functions/v1/delete-account') {
+      deleteAccountRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: init?.body ?? null,
+      })
+      return respond(deleteAccountAnswer)
     }
     if (path === '/rest/v1/vehicles') {
       vehicleReads.push(url.searchParams)
@@ -501,6 +513,10 @@ export function startAuthServer() {
     /** The next calls of `generate-vehicle-pack` get these answers, in order, then the usual one. */
     answerNextPacks: (...next: Answer[]) => {
       packAnswers.push(...next)
+    },
+    /** The answer of `delete-account`. By default, it deletes the account. */
+    answerDeleteAccount: (next: Answer) => {
+      deleteAccountAnswer = next
     },
     /** The answer of `delete-vehicle`. By default, it deletes `VEHICLE_ID`. */
     answerDeleteVehicle: (next: Answer) => {
