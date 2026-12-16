@@ -1,7 +1,17 @@
 -- One subscription per user. A subscription session in progress blocks the other plan, a non-ended
 -- subscription blocks both, and the webhook finds a second one that Stripe created anyway.
 
--- One subscription session in progress per user, across both plans.
+-- One subscription session in progress per user, across both plans. The previous index allowed one per
+-- plan: keep the newer one and expire the other, or the index fails on existing rows.
+update public.checkout_sessions c set status = 'expired'
+where c.offer in ('starter', 'pro') and c.status in ('creating', 'open')
+  and c.id <> (
+    select k.id from public.checkout_sessions k
+    where k.user_id = c.user_id and k.offer in ('starter', 'pro') and k.status in ('creating', 'open')
+    order by k.created_at desc, k.id desc
+    limit 1
+  );
+
 create unique index checkout_sessions_one_plan
   on public.checkout_sessions (user_id) where offer in ('starter', 'pro') and status in ('creating', 'open');
 
