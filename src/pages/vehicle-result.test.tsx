@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { reportError } from '@/lib/monitoring'
@@ -348,5 +348,38 @@ test('a vehicle that row level security hides is not found, as a wrong address',
   expect(await screen.findByText(NOT_FOUND)).toBeVisible()
   expect(screen.getByRole('link', { name: 'Préparer un véhicule' })).toBeVisible()
   expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
+  expect(reportError).not.toHaveBeenCalled()
+})
+
+test('a link "Mes véhicules" comes first, above the title, and leads to the list', async () => {
+  await openResult()
+  await screen.findByText(LOADING)
+
+  const back = screen.getByRole('link', { name: 'Mes véhicules' })
+  expect(back).toHaveAttribute('href', '/vehicules')
+  const main = screen.getByRole('main')
+  expect(within(main).getAllByRole('link')[0]).toBe(back)
+  expect(back.compareDocumentPosition(heading()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  for (const arrow of back.querySelectorAll('svg')) {
+    expect(arrow).toHaveAttribute('aria-hidden', 'true')
+  }
+})
+
+test('a malformed id, an unknown id and the id of another garage show the same screen', async () => {
+  const shown: string[] = []
+  for (const [address, answer] of [
+    ['/vehicules/not-a-vehicle', undefined],
+    [`/vehicules/${NEW_ID}`, { status: 200, body: [] }],
+    // Row level security hides the vehicle of another garage: no row, as for an unknown id.
+    [ADDRESS, { status: 200, body: [] }],
+  ] as const) {
+    if (answer) server.answerVehicle(answer)
+    await openResult(address)
+    await screen.findByText(NOT_FOUND)
+    shown.push(screen.getByRole('main').innerHTML)
+    cleanup()
+  }
+
+  expect(new Set(shown).size).toBe(1)
   expect(reportError).not.toHaveBeenCalled()
 })
