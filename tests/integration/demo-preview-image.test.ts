@@ -5,7 +5,7 @@ import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import { Image } from 'imagescript'
 import type { Client } from 'pg'
 import ts from 'typescript'
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, inject, test, vi } from 'vitest'
 
 import { readImageHeader } from '../../supabase/functions/_shared/image.ts'
 import { ipHmac, normalizeIp } from '../../supabase/functions/demo-preview/client-ip.ts'
@@ -103,13 +103,17 @@ async function attemptsOf(hmac: string): Promise<{ id: string; status: string }[
   return rows
 }
 
-/** Every object written in any bucket since `since`. */
-async function objectsSince(since: Date): Promise<string[]> {
+/** Every object of every bucket, as `bucket/name`. */
+async function allObjects(): Promise<Set<string>> {
   const { rows } = await db.query<{ path: string }>(
-    `select bucket_id || '/' || name as path from storage.objects where created_at >= $1`,
-    [since],
+    `select bucket_id || '/' || name as path from storage.objects`,
   )
-  return rows.map(({ path }) => path)
+  return new Set(rows.map(({ path }) => path))
+}
+
+/** The objects written since the snapshot `before`. */
+async function objectsSince(before: Set<string>): Promise<string[]> {
+  return [...(await allObjects())].filter((path) => !before.has(path))
 }
 
 async function demoObjects(ids: string[]): Promise<string[]> {
@@ -146,8 +150,13 @@ async function invoke(
   throw error
 }
 
+/**
+ * The signed URL names the API as the function sees it (`http://kong:8000` on the local stack): the
+ * same path, through the API URL of the tests.
+ */
 async function download(url: string): Promise<Uint8Array> {
-  const response = await fetch(url)
+  const { pathname, search } = new URL(url)
+  const response = await fetch(`${inject('stack').apiUrl}${pathname}${search}`)
   expect(response.status).toBe(200)
   return new Uint8Array(await response.arrayBuffer())
 }
@@ -195,7 +204,7 @@ function middleOf(image: Image, rect: Rect): Rgb[] {
 describe('the local function, with the simulated providers', () => {
   test('a valid photo: one watermarked preview, reduced, without metadata, and only its URL', async () => {
     const ip = newIp()
-    const since = new Date(Date.now() - 1000)
+    const since = await allObjects()
 
     const answer = await invoke(actors.anonymous, ip)
 
@@ -300,7 +309,7 @@ describe('the handler with the real generation', () => {
 
   test('no answer or log holds the clean image or a path of it', async () => {
     const lines = captureLogs()
-    const since = new Date(Date.now() - 1000)
+    const since = await allObjects()
     const ip = newIp()
 
     const succeeded = await run(request(ip))
