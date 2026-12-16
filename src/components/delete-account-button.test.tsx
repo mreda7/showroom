@@ -135,6 +135,11 @@ test.each([
   ['another account', { status: 409, body: { error: 'wrong_user' } } as const, UNEXPECTED],
   ['no network', 'offline' as const, NETWORK],
   ['a server error', { status: 500, body: { error: 'unexpected' } } as const, UNEXPECTED],
+  [
+    'payments unavailable',
+    { status: 503, body: { error: 'payments_unavailable' } } as const,
+    'Le paiement est momentanément indisponible. Réessayez plus tard.',
+  ],
 ])(
   '%s: the dialog closes, the user stays signed in, and the page says why',
   async (_, answer, message) => {
