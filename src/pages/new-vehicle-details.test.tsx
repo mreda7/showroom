@@ -43,8 +43,7 @@ const DETAILS = '/vehicules/nouveau?etape=details'
 const ANALYSING = 'Analyse de la photo…'
 const SUGGESTED = 'Suggéré, à vérifier'
 const INTRO = 'Tout est facultatif — plus vous en dites, meilleure est l’annonce.'
-const NO_CREDIT = 'Vous n’avez plus de pack disponible. Les formules payantes arrivent bientôt.'
-const NO_CREDIT_NOTICE = 'Vous n’avez plus de pack disponible.'
+const NO_CREDIT = 'Vous n’avez plus de pack disponible.'
 const YEAR_ERROR = `Saisissez une année entre 1900 et ${new Date().getFullYear() + 1}.`
 const MILEAGE_ERROR = 'Saisissez un kilométrage en chiffres, par exemple 68 000.'
 const PRICE_ERROR = 'Saisissez un prix en euros, par exemple 17 990.'
@@ -258,13 +257,14 @@ test('after a reload, step 2 comes back as typed', async () => {
   expectAllFilled()
 })
 
-test('without credit, a notice says so and "Générer" is disabled', async () => {
+test('without credit, a notice says so and "Générer" stays enabled', async () => {
   storeDraft()
   server.answerCredits(credits())
   await openDetails()
 
   expect(await screen.findByText(NO_CREDIT)).toBeVisible()
-  expect(generate()).toBeDisabled()
+  expect(screen.queryByText(/Les formules payantes arrivent bientôt/)).not.toBeInTheDocument()
+  expect(generate()).toBeEnabled()
   expect(generate()).toHaveAccessibleDescription(NO_CREDIT)
 })
 
@@ -272,7 +272,7 @@ test('without credit, "Générer" opens the offers and keeps the draft', async (
   storeDraft({ photos: [PHOTO, SECOND_PHOTO] })
   server.answerCredits(credits())
   const router = await openDetails()
-  await screen.findByText(NO_CREDIT_NOTICE)
+  await screen.findByText(NO_CREDIT)
   fillAll()
   const before = sessionStorage.getItem('vehicle-draft')
 
@@ -289,7 +289,7 @@ test('without credit, invalid details are explained before the offers open', asy
   storeDraft()
   server.answerCredits(credits())
   const router = await openDetails()
-  await screen.findByText(NO_CREDIT_NOTICE)
+  await screen.findByText(NO_CREDIT)
   type('Année', '19')
 
   fireEvent.click(generate())
@@ -555,7 +555,6 @@ test('with an unreadable balance, the photo is analysed', async () => {
 // The start of the generation.
 
 const START_ERRORS = [
-  [402, 'no_credit', 'Vous n’avez plus de crédit.'],
   [422, 'photo_limit', 'L’essai gratuit est limité à 4 photos.'],
   [403, 'unverified', 'Confirmez votre adresse email pour générer un pack.'],
   [
