@@ -1,13 +1,16 @@
-import { useState, type SyntheticEvent } from 'react'
+import { useContext, useEffect, useState, type SyntheticEvent } from 'react'
+import type { Location } from 'react-router'
 
 import { Field } from '@/components/field'
 import { LogoutButton } from '@/components/logout-button'
 import { PublicPage } from '@/components/public-page'
 import { RequestButton } from '@/components/request-button'
+import { sendCampaign } from '@/lib/account'
 import { checkGarageName } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
+import { readCampaign } from '@/lib/campaign'
 import { saveGarageName } from '@/lib/garage'
-import { useMarkNamed, useUserId } from '@/lib/session'
+import { FirstLocationContext, useMarkNamed, useUserId } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
 import { useInvalidFocus } from '@/lib/use-invalid-focus'
 
@@ -17,8 +20,27 @@ interface Errors {
   form?: string
 }
 
+/** The first addresses whose campaign was sent: once each, even if the page opens again. */
+const sent = new WeakSet<Location>()
+
+/**
+ * The return from Google opened the application on the address that the user left, with its campaign:
+ * the server stores it with the new account.
+ */
+function useSendCampaign() {
+  const firstLocation = useContext(FirstLocationContext)
+
+  useEffect(() => {
+    if (!firstLocation || sent.has(firstLocation)) return
+    sent.add(firstLocation)
+    const campaign = readCampaign(firstLocation.search)
+    if (campaign) void sendCampaign(supabase, campaign)
+  }, [firstLocation])
+}
+
 /** Asked once, after a first sign-in with Google. `SessionGate` opens the application afterwards. */
 export function GarageNamePage() {
+  useSendCampaign()
   const markNamed = useMarkNamed()
   const userId = useUserId() ?? ''
   const [errors, setErrors] = useState<Errors>({})

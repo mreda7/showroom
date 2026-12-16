@@ -10,6 +10,7 @@ import { TextLink } from '@/components/text-link'
 import { logIn } from '@/lib/account'
 import { checkEmail } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
+import { withCampaign } from '@/lib/campaign'
 import { usePublicContext } from '@/lib/public-context'
 import { supabase } from '@/lib/supabase'
 import { useGoogleReturn } from '@/lib/use-google-return'
@@ -26,7 +27,8 @@ interface Errors {
 
 /** `GuestOnly` opens the application once the session exists. */
 export function LoginPage() {
-  const state = useLocation().state as { confirmed?: boolean } | null
+  const location = useLocation()
+  const state = location.state as { confirmed?: boolean } | null
   const { isGoogleOffered } = usePublicContext()
   const googleError = useGoogleReturn()
   const [errors, setErrors] = useState<Errors>({ form: googleError })
@@ -112,7 +114,7 @@ export function LoginPage() {
         disabled={pending}
       />
       <TextLink to="/mot-de-passe-oublie">Mot de passe oublié ?</TextLink>
-      <TextLink to="/inscription" className="mt-0">
+      <TextLink to={withCampaign('/inscription', location.search)} className="mt-0">
         Pas encore de compte ? Créer mon garage
       </TextLink>
       {isGoogleOffered && (

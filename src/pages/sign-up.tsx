@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { EmailField, Field } from '@/components/field'
 import { GoogleButton } from '@/components/google-button'
@@ -10,6 +10,7 @@ import { TextLink } from '@/components/text-link'
 import { signUp, type Refusal } from '@/lib/account'
 import { checkEmail, checkGarageName, checkPassword, PASSWORD_HINT } from '@/lib/account-fields'
 import { explain } from '@/lib/account-messages'
+import { readCampaign, withCampaign } from '@/lib/campaign'
 import { usePublicContext } from '@/lib/public-context'
 import { supabase } from '@/lib/supabase'
 import { useGoogleReturn } from '@/lib/use-google-return'
@@ -31,6 +32,7 @@ const FIELD_OF: Partial<Record<Refusal, keyof Errors>> = {
 
 export function SignUpPage() {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const { setPendingEmail } = usePublicContext()
   const googleError = useGoogleReturn()
   const [errors, setErrors] = useState<Errors>({ form: googleError })
@@ -47,6 +49,7 @@ export function SignUpPage() {
       garageName: read('garageName').trim(),
       email: read('email').trim(),
       password: read('password'),
+      campaign: readCampaign(search),
     }
     const invalid: Errors = {
       garageName: checkGarageName(fields.garageName),
@@ -110,7 +113,7 @@ export function SignUpPage() {
         }}
         disabled={pending}
       />
-      <TextLink to="/connexion">Déjà inscrit ? Se connecter</TextLink>
+      <TextLink to={withCampaign('/connexion', search)}>Déjà inscrit ? Se connecter</TextLink>
       <LegalInvitation />
     </PublicPage>
   )
