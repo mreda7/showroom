@@ -226,6 +226,17 @@ To check, after minute 17, open **Integrations → Cron → raw-uploads-cleanup*
 and `select status_code, content from net._http_response order by created desc limit 1` shows `200`
 and `{"deleted": n}`.
 
+### 10. Generation of the vehicle packs
+
+The function `generate-vehicle-pack` answers `503 generation_unavailable`, without using a credit,
+until the project has all of these:
+
+- the Edge Function secrets `PHOTOROOM_API_KEY` and `OPENAI_API_KEY` (step 8 sets the second);
+- in **Integrations → Vault**, the secrets `vehicle_pack_worker_url` and `vehicle_pack_worker_secret`
+  of the worker that generates the packs.
+
+Never set `IMAGE_PROVIDER` or `VISION_PROVIDER` on a hosted project: they are for the local stack only.
+
 ## Migrations
 
 `.github/workflows/database.yml` runs when a pull request to `main`, or a push to `main`, changes

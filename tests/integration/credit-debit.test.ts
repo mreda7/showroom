@@ -74,12 +74,23 @@ async function grant(
   return expiresAt ? expiresAt.toISOString() : null
 }
 
+/** A debit names a vehicle that exists. A vehicle that exists already keeps its owner. */
+async function createVehicle(ownerId: string, vehicle: string) {
+  await db.query(
+    `insert into public.vehicles (id, user_id, idempotency_key, specs, original_photos)
+    values ($2, $1, gen_random_uuid(), '{}', array['test'])
+    on conflict (id) do nothing`,
+    [ownerId, vehicle],
+  )
+}
+
 async function debit(
   ownerId: string | null,
   vehicle: string | null,
   photoCount: number | null,
   client: SupabaseClient = actors.admin,
 ): Promise<Answer> {
+  if (ownerId && vehicle) await createVehicle(ownerId, vehicle)
   const { data, error } = await client.rpc('debit_credit', {
     owner_id: ownerId,
     vehicle,
@@ -360,6 +371,7 @@ describe('debit_credit', () => {
 
     await expect(
       rollBackAfter(db, async () => {
+        await createVehicle(user.id, vehicle)
         await db.query('set local role service_role')
         const { rows } = await db.query<{ reference: string }>(
           'select (public.debit_credit($1, $2, 1)).reference',

@@ -271,7 +271,14 @@ describe('pre-fill through the function, with the simulated provider', () => {
 
     test('a balance of 0, after the trial credit was used', async () => {
       const user = await newUser()
-      await db.query('select public.debit_credit($1, gen_random_uuid(), 1)', [user.id])
+      await db.query(
+        `with vehicle as (
+          insert into public.vehicles (user_id, idempotency_key, specs, original_photos)
+          values ($1, gen_random_uuid(), '{}', array['test']) returning id
+        )
+        select public.debit_credit($1, vehicle.id, 1) from vehicle`,
+        [user.id],
+      )
       const draftId = crypto.randomUUID()
       const path = await seedPhoto(pathOf(user.id, draftId))
 
