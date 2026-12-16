@@ -71,6 +71,7 @@
     "delete-account": { "verify_jwt": true },
     "checkout": { "verify_jwt": true },
     "offers": { "verify_jwt": true },
+    "billing-portal": { "verify_jwt": true },
     // Stripe sends no Supabase key: the function checks its signature, `Stripe-Signature`.
     "stripe-webhook": { "verify_jwt": false },
     // pg_cron sends no Supabase key: the function checks its own secret, `X-Cleanup-Secret`. It cleans

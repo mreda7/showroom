@@ -14,7 +14,9 @@
 //   `tax_behavior`, `recurring[interval]`);
 // - subscription: https://docs.stripe.com/api/subscriptions/retrieve,
 //   https://docs.stripe.com/api/subscriptions/list (`customer`, `status=all`, `limit`),
-//   https://docs.stripe.com/api/subscriptions/cancel (`DELETE`: the cancellation takes effect at once).
+//   https://docs.stripe.com/api/subscriptions/cancel (`DELETE`: the cancellation takes effect at once);
+// - customer portal: https://docs.stripe.com/api/customer_portal/sessions/create (`customer`,
+//   `return_url`, `configuration`; the answer holds `url`).
 
 const API = 'https://api.stripe.com/v1'
 export const STRIPE_VERSION = '2026-11-18.endive'
@@ -119,6 +121,15 @@ export interface StripeClient extends StripeApi {
   retrieveSubscription(id: string): Promise<unknown>
   /** Cancels the subscription at once, and returns it: its fields are checked by the caller. */
   cancelSubscription(id: string): Promise<unknown>
+  /** A customer portal session, with the portal configuration of the dashboard: its URL. */
+  createPortalSession(input: PortalInput): Promise<string>
+}
+
+export interface PortalInput {
+  customer: string
+  returnUrl: string
+  /** The ID of a portal configuration (`bpc_…`). */
+  configuration: string
 }
 
 /** Throws an `Error` whose message is `stripe_status_<code>`: never the body, which may hold data. */
@@ -193,6 +204,12 @@ export function createStripe(key: string): StripeClient {
     async cancelSubscription(id) {
       const path = `/subscriptions/${encodeURIComponent(id)}`
       return await call<unknown>('DELETE', path, new URLSearchParams(), `duplicate:${id}`)
+    },
+    async createPortalSession({ customer, returnUrl, configuration }) {
+      const params = new URLSearchParams({ customer, return_url: returnUrl, configuration })
+      const { url } = await call<{ url?: unknown }>('POST', '/billing_portal/sessions', params)
+      if (typeof url !== 'string' || !url.startsWith('https://')) throw new Error('invalid_portal')
+      return url
     },
   }
 }
