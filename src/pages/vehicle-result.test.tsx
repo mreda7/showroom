@@ -167,6 +167,17 @@ test('a completed pack shows each photo before and after, and the listing', asyn
   expect(screen.queryByText(PHONE_HINT)).not.toBeInTheDocument()
 })
 
+test('a completed pack offers to download each photo, all of them, and to copy the listing', async () => {
+  server.answerVehicle(COMPLETED)
+  await openResult()
+
+  await screen.findByText(AVAILABLE)
+  expect(screen.getByRole('button', { name: 'Télécharger la photo 1' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Télécharger la photo 2' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Tout télécharger' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: "Copier l'annonce" })).toBeEnabled()
+})
+
 test('a completed pack without a phone in the profile suggests adding it', async () => {
   server.answerVehicle(COMPLETED)
   server.setProfile({ garageName: 'Garage Test', phone: null })
