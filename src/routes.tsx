@@ -12,11 +12,13 @@ import { ErrorPage } from '@/pages/error'
 import { ForgotPasswordPage } from '@/pages/forgot-password'
 import { GarageNamePage } from '@/pages/garage-name'
 import { HomePage } from '@/pages/home'
-import { LegalNoticePage, PrivacyPage, TermsPage } from '@/pages/legal'
+import { LegalNoticePage, PrivacyPage, SalesPage, TermsPage } from '@/pages/legal'
 import { LoginPage } from '@/pages/login'
 import { NewPasswordPage } from '@/pages/new-password'
 import { NewVehiclePage } from '@/pages/new-vehicle'
 import { NotFoundPage } from '@/pages/not-found'
+import { OffersPage } from '@/pages/offers'
+import { PaymentPage } from '@/pages/payment'
 import { SignUpPage } from '@/pages/sign-up'
 import { VehicleResultPage } from '@/pages/vehicle-result'
 import { VehiclesPage } from '@/pages/vehicles'
@@ -78,6 +80,7 @@ export const routes: RouteObject[] = [
           { path: '/conditions', handle: PUBLIC, element: <TermsPage /> },
           { path: '/confidentialite', handle: PUBLIC, element: <PrivacyPage /> },
           { path: '/mentions-legales', handle: PUBLIC, element: <LegalNoticePage /> },
+          { path: '/conditions-de-vente', handle: PUBLIC, element: <SalesPage /> },
           { path: '/nom-du-garage', element: <GarageNamePage /> },
         ],
       },
@@ -88,6 +91,8 @@ export const routes: RouteObject[] = [
           { path: '/vehicules/nouveau', element: <NewVehiclePage /> },
           { path: '/vehicules/:id', element: <VehicleResultPage /> },
           { path: '/vehicules', element: <VehiclesPage /> },
+          { path: '/offres', element: <OffersPage /> },
+          { path: '/paiement', element: <PaymentPage /> },
         ],
       },
       { path: '*', handle: PUBLIC, element: <NotFoundPage /> },

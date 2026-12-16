@@ -4,9 +4,13 @@ import { Button } from '@/components/ui/button'
 import { isTrial, readBalance, type Credits } from '@/lib/credits'
 import { reportError } from '@/lib/monitoring'
 import { supabase } from '@/lib/supabase'
+import type { SubscriptionRead } from '@/lib/use-subscription'
 
-/** The packs left to the signed-in user. */
-export function BalanceCard() {
+/**
+ * The packs left to the signed-in user. The balance shows once the subscription is read too: a
+ * subscriber is never on trial, even with only trial credits left.
+ */
+export function BalanceCard({ subscription }: { subscription: SubscriptionRead }) {
   const headingId = useId()
   const [credits, setCredits] = useState<Credits | 'unreadable'>()
   const [attempt, setAttempt] = useState(0)
@@ -25,6 +29,10 @@ export function BalanceCard() {
     }
   }, [attempt])
 
+  const shown = subscription === undefined ? undefined : credits
+  // An unreadable subscription may be a paid one: no badge.
+  const isOnTrial = typeof shown === 'object' && isTrial(shown) && subscription === null
+
   return (
     <section
       aria-labelledby={headingId}
@@ -34,13 +42,13 @@ export function BalanceCard() {
         <h2 id={headingId} className="text-sm font-bold">
           Packs restants
         </h2>
-        {typeof credits === 'object' && isTrial(credits) && (
+        {isOnTrial && (
           <span className="rounded-full bg-primary-foreground px-3 py-1 text-xs font-bold text-primary">
             Essai gratuit
           </span>
         )}
       </div>
-      {credits === undefined && (
+      {shown === undefined && (
         <>
           <p aria-hidden="true" className="text-4xl font-bold">
             —
@@ -50,8 +58,8 @@ export function BalanceCard() {
           </p>
         </>
       )}
-      {typeof credits === 'object' && <p className="text-4xl font-bold">{credits.balance}</p>}
-      {credits === 'unreadable' && (
+      {typeof shown === 'object' && <p className="text-4xl font-bold">{shown.balance}</p>}
+      {shown === 'unreadable' && (
         <div className="space-y-3">
           <p role="alert">Solde indisponible.</p>
           <Button

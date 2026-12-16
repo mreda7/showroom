@@ -2,7 +2,7 @@
 
 |             | Local                | Preview                                                                    | Production                                                     |
 | ----------- | -------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Application | `pnpm dev`           | Vercel, one address for each pull request                                  | Vercel, from `main`                                            |
+| Application | `pnpm dev`           | Vercel, one address for each story branch (`story/**`)                     | Vercel, from `main`                                            |
 | Database    | Local Supabase stack | The preview Supabase project, shared by all                                | The production Supabase project                                |
 | Migrations  | `pnpm db:reset`      | `database.yml`, on a pull request to `main`, once a human approves the run | `database.yml`, after the merge, once a human approves the run |
 | Emails      | Local mailbox        | Supabase's default service                                                 | Supabase's default service                                     |
@@ -93,6 +93,9 @@ commercial use. Then:
    and the error reports use the commit.
 3. Keep **Standard Protection** on (**Deployment Protection**), so that a preview asks for a login.
 4. Keep **Git Fork Protection** on (**Security**), so that a fork is deployed only after an approval.
+5. Only `main` and the story branches are deployed (`git.deploymentEnabled` in `vercel.json`): the
+   ticket branches of the factory would use up the 100 deployments a day of the Hobby plan, and the
+   production deployment of a merge would then fail.
 
 ### 5. GitHub
 
@@ -268,7 +271,72 @@ select vault.create_secret('local-only-vehicle-pack-task', 'vehicle_pack_worker_
 
 Never set `IMAGE_PROVIDER` or `VISION_PROVIDER` on a hosted project: they are for the local stack only.
 
-### 11. Demo
+### 11. Payments
+
+The function `checkout` opens a Stripe Checkout, and `billing-portal` the Stripe customer portal. They
+answer `503 payments_unavailable` until the project has these Edge Function secrets:
+
+| Secret                        | Preview                                               | Production                            |
+| ----------------------------- | ----------------------------------------------------- | ------------------------------------- |
+| `STRIPE_SECRET_KEY`           | A test key (`sk_test_` or `rk_test_`)                 | A live key (`sk_live_` or `rk_live_`) |
+| `STRIPE_MODE`                 | `test`                                                | `live`                                |
+| `APP_ORIGINS`                 | `https://<vercel project>-*-<vercel team>.vercel.app` | `https://<production address>`        |
+| `STRIPE_PORTAL_CONFIGURATION` | The portal configuration of test mode (`bpc_…`)       | The one of live mode (`bpc_…`)        |
+
+A key whose mode is not `STRIPE_MODE` also gives 503. `APP_ORIGINS` lists the exact origins of the
+application, comma-separated, as the redirect URLs of step 1: the return URLs of Checkout use the
+`Origin` of the request, and any other origin is refused. One `*` matches one part of a host name.
+
+1. In Stripe, in the mode of the environment, create the products of the offers. Give each price a
+   **lookup key**, `discovery`, `starter` or `pro`, the currency EUR, and the metadata `credits`: the
+   number of packs it buys, from 1 to 1000. Discovery is a one-time price; the others are monthly.
+2. Turn on **Stripe Tax** with the settings decided after the VAT advice, and the invoices of
+   Checkout. Check that Stripe is listed in `src/legal/processors.ts` with the terms of the account.
+3. Create a restricted key with write access to Customers, Checkout Sessions and Customer portal, and
+   read access to Prices. Set the three secrets in the Supabase project of that environment, as in step 8:
+
+   ```bash
+   read -rs STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'STRIPE_SECRET_KEY=%s\n' "$STRIPE_SECRET_KEY")
+   unset STRIPE_SECRET_KEY
+   pnpm exec supabase secrets set --remote=<project ref> STRIPE_MODE=<test or live> \
+     APP_ORIGINS=<origins>
+   ```
+
+4. In Stripe, in the same mode, add a webhook endpoint with the address
+   `https://<project ref>.supabase.co/functions/v1/stripe-webhook` and these 4 events:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` and `checkout.session.expired`. Copy its signing secret
+   (`whsec_…`) into the secret `STRIPE_WEBHOOK_SECRET`, as the key of step 3:
+
+   ```bash
+   read -rs STRIPE_WEBHOOK_SECRET && export STRIPE_WEBHOOK_SECRET
+   pnpm exec supabase secrets set --remote=<project ref> \
+     --env-file <(printf 'STRIPE_WEBHOOK_SECRET=%s\n' "$STRIPE_WEBHOOK_SECRET")
+   unset STRIPE_WEBHOOK_SECRET
+   ```
+
+   The function `stripe-webhook` grants the credits of a paid session. Until the secret is set, it
+   answers `503 webhook_unavailable`, and Stripe delivers the events again later (for up to 3 days in live mode). It ignores an
+   event whose mode is not `STRIPE_MODE`.
+
+5. In Stripe, in the same mode, create a customer portal configuration: invoices and payment methods
+   on, plan switching and quantity changes off, cancellation at the end of the period, without a
+   free-text reason. Set its ID as the secret `STRIPE_PORTAL_CONFIGURATION`:
+
+   ```bash
+   pnpm exec supabase secrets set --remote=<project ref> STRIPE_PORTAL_CONFIGURATION=<bpc_…>
+   ```
+
+   The portal returns to `/vehicules` of the origin of the request.
+
+No `VITE_*` variable is needed. Never set `PAYMENT_PROVIDER` on a hosted project: it is for the local
+stack only, where Checkout answers with a simulated session and the portal with a simulated URL, both
+returning to the application. With `STRIPE_MODE` set, the simulated provider is refused
+(`503 payments_unavailable`).
+
+### 12. Demo
 
 The function `demo-preview` lets a visitor without an account try one photo. It uses the provider keys
 of steps 8 and 10, and answers `503 demo_unavailable` until the project also has these two Edge
