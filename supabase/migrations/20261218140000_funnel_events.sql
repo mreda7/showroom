@@ -131,16 +131,26 @@ create trigger record_payment
 -- they are never linked to an account. Accounts form a cohort: those verified in [since, until), with
 -- the campaign of their creation; a later step counts the accounts of the cohort that reached it,
 -- within `within` of their sign-up when it is given. `paid`: a pack or a subscription. Counts and
--- rates only: the reader compares them, and the window is a parameter. One row per campaign and
--- step, zeros included; no campaign: three nulls, last.
+-- rates only: the reader compares them, and the window is a parameter. One row per campaign, with a
+-- count and a conversion per step, zeros included. No campaign: three nulls, last.
 create function public.funnel_report(since timestamptz, until timestamptz, within interval default null)
 returns table (
   utm_source text,
   utm_medium text,
   utm_campaign text,
-  step text,
-  count bigint,
-  conversion numeric
+  demo_completed bigint,
+  signup_completed bigint,
+  free_pack_generated bigint,
+  checkout_started bigint,
+  pack_purchased bigint,
+  subscription_paid bigint,
+  paid bigint,
+  signup_completed_conversion numeric,
+  free_pack_generated_conversion numeric,
+  checkout_started_conversion numeric,
+  pack_purchased_conversion numeric,
+  subscription_paid_conversion numeric,
+  paid_conversion numeric
 )
 language sql
 stable
@@ -174,31 +184,28 @@ as $$
       s.campaign ->> 'utm_source' as utm_source,
       s.campaign ->> 'utm_medium' as utm_medium,
       s.campaign ->> 'utm_campaign' as utm_campaign,
-      count(*) filter (where s.step = 'demo_completed') as demo,
-      count(distinct s.user_id) filter (where s.step = 'signup_completed') as signup,
-      count(distinct s.user_id) filter (where s.step = 'free_pack_generated') as free_pack,
-      count(distinct s.user_id) filter (where s.step = 'checkout_started') as checkout,
-      count(distinct s.user_id) filter (where s.step = 'pack_purchased') as pack,
-      count(distinct s.user_id) filter (where s.step = 'subscription_paid') as subscription,
+      count(*) filter (where s.step = 'demo_completed') as demo_completed,
+      count(distinct s.user_id) filter (where s.step = 'signup_completed') as signup_completed,
+      count(distinct s.user_id) filter (where s.step = 'free_pack_generated') as free_pack_generated,
+      count(distinct s.user_id) filter (where s.step = 'checkout_started') as checkout_started,
+      count(distinct s.user_id) filter (where s.step = 'pack_purchased') as pack_purchased,
+      count(distinct s.user_id) filter (where s.step = 'subscription_paid') as subscription_paid,
       count(distinct s.user_id) filter (where s.step in ('pack_purchased', 'subscription_paid'))
         as paid
     from steps s
     group by 1, 2, 3
   )
-  select c.utm_source, c.utm_medium, c.utm_campaign, v.step, v.count,
-    round(v.count::numeric / nullif(v.previous, 0), 4)
+  select c.utm_source, c.utm_medium, c.utm_campaign,
+    c.demo_completed, c.signup_completed, c.free_pack_generated, c.checkout_started,
+    c.pack_purchased, c.subscription_paid, c.paid,
+    round(c.signup_completed::numeric / nullif(c.demo_completed, 0), 4),
+    round(c.free_pack_generated::numeric / nullif(c.signup_completed, 0), 4),
+    round(c.checkout_started::numeric / nullif(c.free_pack_generated, 0), 4),
+    round(c.pack_purchased::numeric / nullif(c.checkout_started, 0), 4),
+    round(c.subscription_paid::numeric / nullif(c.checkout_started, 0), 4),
+    round(c.paid::numeric / nullif(c.checkout_started, 0), 4)
   from counts c
-  cross join lateral (
-    values
-      (1, 'demo_completed', c.demo, null::bigint),
-      (2, 'signup_completed', c.signup, c.demo),
-      (3, 'free_pack_generated', c.free_pack, c.signup),
-      (4, 'checkout_started', c.checkout, c.free_pack),
-      (5, 'pack_purchased', c.pack, c.checkout),
-      (6, 'subscription_paid', c.subscription, c.checkout),
-      (7, 'paid', c.paid, c.checkout)
-  ) as v (position, step, count, previous)
-  order by c.utm_source nulls last, c.utm_medium nulls last, c.utm_campaign nulls last, v.position;
+  order by c.utm_source nulls last, c.utm_medium nulls last, c.utm_campaign nulls last;
 $$;
 
 revoke execute on function public.funnel_report(timestamptz, timestamptz, interval)
