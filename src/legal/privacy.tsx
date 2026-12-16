@@ -30,6 +30,10 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           </li>
           <li>Garage : nom du garage.</li>
           <li>
+            Origine de votre inscription : la source, le support et la campagne indiqués dans
+            l’adresse qui vous a amené (paramètres utm), enregistrés avec le compte.
+          </li>
+          <li>
             Crédits : historique des crédits reçus et utilisés, dont le crédit d’essai gratuit.
           </li>
           <li>
@@ -72,6 +76,10 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>
             Encaisser le paiement d’une offre : exécution du contrat, c’est-à-dire des conditions de
             vente. Émettre la facturation et la conserver : obligation légale.
+          </li>
+          <li>
+            Mesurer quelles campagnes amènent des inscriptions, sans traceur publicitaire : intérêt
+            légitime.
           </li>
           <li>Répondre à vos demandes sur vos droits : obligation légale.</li>
         </ul>
@@ -117,6 +125,7 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
             Compte et garage : tant que le compte existe, puis suppression dans le mois qui suit
             votre demande.
           </li>
+          <li>Origine de l’inscription : avec le compte.</li>
           <li>
             Historique des crédits : tant que le compte existe ; après sa suppression, conservé sans
             lien avec le compte jusqu’à 10 ans après chaque opération, comme pièce comptable.
@@ -151,7 +160,8 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           session, jusqu’à la déconnexion, l’état d’une connexion ou d’un changement de mot de passe
           en cours, la position de défilement des pages, jusqu’à la fermeture de l’onglet, et les
           fichiers de l’application pour l’ouvrir sans réseau. Ce stockage ne demande pas de
-          consentement.
+          consentement. Les campagnes sont mesurées seulement à partir des paramètres de l’adresse,
+          sans rien enregistrer sur votre appareil.
         </p>
       </Section>
       <Section title="Vos droits">
