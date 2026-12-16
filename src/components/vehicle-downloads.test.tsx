@@ -32,19 +32,16 @@ beforeEach(() => {
   ) {
     saved.push({ href: this.href, download: this.download })
   })
-  vi.stubGlobal('URL', {
-    ...URL,
-    createObjectURL: vi.fn((blob: Blob) => {
-      zips.push(blob)
-      return OBJECT_URL
-    }),
-    revokeObjectURL: vi.fn(),
+  // jsdom has no object URLs; the class itself stays, as the client needs it.
+  URL.createObjectURL = vi.fn((blob: Blob) => {
+    zips.push(blob)
+    return OBJECT_URL
   })
+  URL.revokeObjectURL = vi.fn()
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
-  vi.unstubAllGlobals()
 })
 
 const all = () => screen.getByRole('button', { name: /^(Tout télécharger|Préparation…)$/ })
@@ -108,10 +105,12 @@ test('all photos are saved in one ZIP, and its address is revoked afterwards', a
   expect(outputFetches).toEqual(OUTPUTS)
   const zip = zips[0]
   if (!zip) throw new Error('No ZIP')
-  expect(unzipSync(new Uint8Array(await zip.arrayBuffer()))).toEqual({
-    'showroomflash-1.jpg': outputBytes(OUTPUTS[0] ?? ''),
-    'showroomflash-2.jpg': outputBytes(OUTPUTS[1] ?? ''),
-  })
+  const entries = unzipSync(new Uint8Array(await zip.arrayBuffer()))
+  // As text: the bytes come from another realm than the expected ones.
+  const decode = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes)
+  expect(Object.keys(entries)).toEqual(['showroomflash-1.jpg', 'showroomflash-2.jpg'])
+  expect(decode(entries['showroomflash-1.jpg'])).toBe(decode(outputBytes(OUTPUTS[0] ?? '')))
+  expect(decode(entries['showroomflash-2.jpg'])).toBe(decode(outputBytes(OUTPUTS[1] ?? '')))
   await waitFor(() => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(OBJECT_URL)
   })
