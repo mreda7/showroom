@@ -22,7 +22,10 @@ interface Processor {
  * - Sentry: https://sentry.io/legal/dpa/,
  *   https://docs.sentry.io/organization/data-storage-location/;
  * - OpenAI (2026-12-15, to confirm with the terms accepted for the account):
- *   https://openai.com/policies/data-processing-addendum/, https://openai.com/policies/row-terms-of-use/.
+ *   https://openai.com/policies/data-processing-addendum/, https://openai.com/policies/row-terms-of-use/;
+ * - Photoroom (2026-12-16, to confirm with the terms accepted for the account):
+ *   https://www.photoroom.com/legal/privacy (company 1, transfers 5; API images are not used for
+ *   training), https://docs.photoroom.com/getting-started/api-reference-openapi (no retention option).
  */
 export const PROCESSORS: Processor[] = [
   {
@@ -59,5 +62,14 @@ export const PROCESSORS: Processor[] = [
     data: 'La première photo du véhicule ; pour l’annonce, la marque et le modèle, le carburant et la boîte, les notes, la carrosserie et la couleur. Jamais l’email, l’identifiant du compte, le téléphone ni le prix. Conservés au plus 30 jours pour la détection des abus, jamais utilisés pour l’entraînement.',
     location: 'États-Unis.',
     transfer: 'Clauses contractuelles types de la Commission européenne.',
+  },
+  {
+    name: 'Photoroom',
+    company: 'Photoroom SAS, France',
+    role: 'Mise en scène des photos d’un véhicule dans le décor choisi.',
+    data: 'Les photos du véhicule, plaque masquée quand le masquage est activé, sans nom, logo, note ni identifiant du compte. Jamais utilisées pour l’entraînement.',
+    location: 'France. Ses prestataires peuvent traiter les photos hors de l’Union européenne.',
+    transfer:
+      'Garanties appropriées prévues par le RGPD pour les prestataires hors de l’Union européenne.',
   },
 ]
