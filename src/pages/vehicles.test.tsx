@@ -14,6 +14,7 @@ import {
   profileRequests,
   signRequests,
   startAuthServer,
+  subscriptionRows,
   vehicleList,
   vehicleReads,
 } from '@/test/auth-server'
@@ -454,6 +455,25 @@ test.each([{ purchase: 3 }, { subscription: 3 }])(
   },
 )
 
+test.each(['active', 'past_due'])(
+  'with a %s subscription, a balance of trial credits only has no badge',
+  async (status) => {
+    server.answerCredits(credits({ trial: 1 }))
+    server.answerSubscriptions(subscriptionRows({ status }))
+    await openList()
+
+    expect(await within(balanceCard()).findByText('1')).toBeVisible()
+    expect(within(balanceCard()).queryByText('Essai gratuit')).not.toBeInTheDocument()
+  },
+)
+
+test('with an ended subscription only, the badge "Essai gratuit" stays', async () => {
+  server.answerSubscriptions(subscriptionRows({ status: 'canceled' }))
+  await openList()
+
+  expect(await within(balanceCard()).findByText('Essai gratuit')).toBeVisible()
+})
+
 test('while the balance is read, it shows a dash and says it loads', async () => {
   server.answerCredits('pending')
   await openList()
@@ -475,11 +495,11 @@ test('an unreadable balance can be read again', async () => {
   expect(within(balanceCard()).queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('the subscription card says that paid offers come soon', async () => {
+test('without a subscription, the subscription card offers the plans, and no offer of the image', async () => {
   await openList()
 
   const card = screen.getByRole('region', { name: 'Abonnement' })
-  expect(within(card).getByText('Les formules payantes arrivent bientôt.')).toBeVisible()
+  expect(await within(card).findByText('Aucun abonnement.')).toBeVisible()
   expect(within(card).queryByRole('button')).not.toBeInTheDocument()
   expect(screen.queryByText(/10 packs offerts/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Offre Découverte/)).not.toBeInTheDocument()
