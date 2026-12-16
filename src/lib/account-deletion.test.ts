@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 
-import { deleteAccount } from '@/lib/account-deletion'
+import { deleteAccount, explainAccountDeletion } from '@/lib/account-deletion'
 import { supabase } from '@/lib/supabase'
 import { deleteAccountRequests, openSession, startAuthServer } from '@/test/auth-server'
 
@@ -47,4 +47,15 @@ test.each([
   server.answerDeleteAccount(answer)
 
   expect(await deleteAccount(supabase, 'fictitious-user')).toEqual({ result: 'unexpected', detail })
+})
+
+test('payments unavailable, 503 payments_unavailable, asks to retry later', async () => {
+  server.answerDeleteAccount({ status: 503, body: { error: 'payments_unavailable' } })
+
+  const answer = await deleteAccount(supabase, 'fictitious-user')
+
+  expect(answer).toEqual({ result: 'payments' })
+  expect(explainAccountDeletion(answer)).toBe(
+    'Le paiement est momentanément indisponible. Réessayez plus tard.',
+  )
 })

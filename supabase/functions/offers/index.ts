@@ -3,7 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 
 import { choosePayments, simulatedStripe } from '../_shared/payments.ts'
 import { createStripe } from '../_shared/stripe.ts'
-import { handleOffers, type ListedPrice, type Prices, type Store } from './offers.ts'
+import { handleOffers, type Prices, type Store } from './offers.ts'
 
 // The service role ignores RLS: the table is closed to the clients.
 const admin = createClient(
@@ -30,24 +30,15 @@ const store: Store = {
   },
 }
 
-/** The simulated catalogue has no billing interval: its subscriptions are monthly. */
-const simulatedPrices: Prices = {
-  async list(lookupKeys) {
-    const listed = await simulatedStripe.listPrices(lookupKeys)
-    return listed.map((price) => ({
-      ...price,
-      recurring: price.type === 'recurring' ? { interval: 'month' } : null,
-    }))
-  },
-}
+const simulatedPrices: Prices = { list: (lookupKeys) => simulatedStripe.listPrices(lookupKeys) }
 
 /** The Prices of the environment, or null when `choosePayments` finds payments not configured. */
 function choosePrices(get: (name: string) => string | undefined): Prices | null {
   if (!choosePayments(get)) return null
   if (get('PAYMENT_PROVIDER') === 'simulated') return simulatedPrices
-  // `choosePayments` checked the key and its mode. Stripe answers every field of the Price.
+  // `choosePayments` checked the key and its mode.
   const stripe = createStripe(get('STRIPE_SECRET_KEY') ?? '')
-  return { list: async (lookupKeys) => (await stripe.listPrices(lookupKeys)) as ListedPrice[] }
+  return { list: (lookupKeys) => stripe.listPrices(lookupKeys) }
 }
 
 Deno.serve((request) =>

@@ -2,7 +2,8 @@ import { type ChangeEvent, useEffect, useLayoutEffect, useRef, useState } from '
 
 import { Button } from '@/components/ui/button'
 import { reportError } from '@/lib/monitoring'
-import { type PhotoFailure, processPhoto } from '@/lib/photos/process'
+import { FORMAT_MESSAGE, PHOTO_FAILURES } from '@/lib/photos/messages'
+import { processPhoto } from '@/lib/photos/process'
 import { deleteRawPhoto, uploadRawPhoto } from '@/lib/raw-uploads'
 import { supabase } from '@/lib/supabase'
 
@@ -22,16 +23,7 @@ interface PhotoPickerProps {
   onChange: (photos: DraftPhoto[]) => void
 }
 
-const FORMAT = 'Format non pris en charge. Choisissez une photo JPEG, PNG ou WebP.'
 const QUOTA = 'Trop de photos envoyées aujourd’hui. Réessayez demain.'
-
-const FAILURES: Record<PhotoFailure, string> = {
-  unsupported: FORMAT,
-  heic_undecodable:
-    'Votre navigateur ne peut pas lire cette photo HEIC. Choisissez une photo JPEG, PNG ou WebP.',
-  unreadable: 'Impossible de lire cette photo.',
-  too_large: 'Cette photo est trop lourde. Choisissez une autre photo.',
-}
 
 /**
  * The photos of a vehicle draft: each chosen photo is prepared in the browser, then sent at once.
@@ -103,7 +95,7 @@ export function PhotoPicker({ photos, limit, draftId, userId, onChange }: PhotoP
       patch(id, { status: 'uploaded', path: answer.path })
     } else if (answer.result === 'refused' || answer.result === 'quota') {
       discard(id)
-      setMessage(answer.result === 'quota' ? QUOTA : FORMAT)
+      setMessage(answer.result === 'quota' ? QUOTA : FORMAT_MESSAGE)
     } else {
       if (answer.result === 'unexpected') {
         reportError(new Error(`Unexpected answer: ${answer.detail}`))
@@ -132,7 +124,7 @@ export function PhotoPicker({ photos, limit, draftId, userId, onChange }: PhotoP
       if (!isKept(id)) continue
       if (!result.ok) {
         discard(id)
-        setMessage(FAILURES[result.reason])
+        setMessage(PHOTO_FAILURES[result.reason])
         // A fixed text: never the name or a byte of the file.
         if (result.reason === 'unreadable') reportError(new Error('Unreadable photo'))
         continue
