@@ -177,33 +177,39 @@ function VehicleRow({ vehicle, url, ref }: VehicleRowProps) {
     <li
       ref={ref}
       tabIndex={-1}
-      className="flex items-center gap-3 rounded-xl border bg-card p-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="rounded-xl border bg-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     >
-      <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-raised text-muted-foreground">
-        {shown ? (
-          <img
-            src={url}
-            alt=""
-            loading="lazy"
-            width={64}
-            height={64}
-            className="size-full object-cover"
-            onError={() => {
-              setBrokenUrl(url)
-            }}
-          />
-        ) : (
-          <Car aria-hidden="true" className="size-6" />
-        )}
-      </div>
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="font-bold break-words">{vehicle.title ?? 'Véhicule sans titre'}</p>
-        <p className="text-sm text-muted-foreground">
-          <time dateTime={vehicle.createdAt}>{formatDay(vehicle.createdAt)}</time>
-          {' · '}
-          <span>{vehicle.label}</span>
-        </p>
-      </div>
+      <Link
+        to={`/vehicules/${vehicle.id}`}
+        className="flex items-center gap-3 rounded-xl p-3 outline-none hover:bg-raised focus-visible:ring-[3px] focus-visible:ring-ring"
+      >
+        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-raised text-muted-foreground">
+          {shown ? (
+            <img
+              src={url}
+              alt=""
+              loading="lazy"
+              width={64}
+              height={64}
+              className="size-full object-cover"
+              onError={() => {
+                setBrokenUrl(url)
+              }}
+            />
+          ) : (
+            <Car aria-hidden="true" className="size-6" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="font-bold break-words">{vehicle.title ?? 'Véhicule sans titre'}</p>
+          {/* Keeps the title and the day apart in the text of the link. */}{' '}
+          <p className="text-sm text-muted-foreground">
+            <time dateTime={vehicle.createdAt}>{formatDay(vehicle.createdAt)}</time>
+            {' · '}
+            <span>{vehicle.label}</span>
+          </p>
+        </div>
+      </Link>
     </li>
   )
 }
