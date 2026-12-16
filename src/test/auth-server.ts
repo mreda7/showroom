@@ -160,6 +160,7 @@ interface ListRow {
   status: 'processing' | 'completed' | 'failed'
   created_at: string
   generated_photos: string[]
+  photos_expire_at: string | null
 }
 
 /** A row of the list of vehicles, as the server gives it: completed, of 16 December 2026. */
@@ -171,6 +172,7 @@ export const listRow = (index: number, values: Partial<ListRow> = {}): ListRow =
     status: 'completed',
     created_at: '2026-12-16T10:00:00.123456+00:00',
     generated_photos: [`${USER.id}/${id}/0.jpg`, `${USER.id}/${id}/1.jpg`],
+    photos_expire_at: null,
     ...values,
   }
 }
@@ -193,6 +195,12 @@ export const outputSignRequests: { path: string; expiresIn: unknown }[] = []
 export const outputBatchSigns: { paths: string[]; expiresIn: unknown }[] = []
 /** The paths of `showroom-outputs` that the browser fetched through a signed URL, in order. */
 export const outputFetches: string[] = []
+
+/** The body of each call of the function `delete-vehicle`, in order. */
+export const deleteVehicleRequests: unknown[] = []
+
+/** The owner header and the body of each call of the function `delete-account`, in order. */
+export const deleteAccountRequests: { owner: string | null; body: unknown }[] = []
 
 /** The paths of every Edge Function or `rpc` call of the browser, in order. */
 export const serverCalls: string[] = []
@@ -218,6 +226,10 @@ export function startAuthServer() {
   outputFetches.length = 0
   outputBatchSigns.length = 0
   serverCalls.length = 0
+  deleteVehicleRequests.length = 0
+  deleteAccountRequests.length = 0
+  let deleteAccountAnswer: Answer = { status: 200, body: { deleted: true } }
+  let deleteVehicleAnswer: Answer = { status: 200, body: { deleted: VEHICLE_ID } }
   let outputBatchAnswer: Answer | undefined
   const outputSignAnswers: Answer[] = []
   const failedOutputFetches = new Map<string, Answer>()
@@ -323,6 +335,17 @@ export function startAuthServer() {
         body: JSON.parse(String(init?.body)) as Record<string, unknown>,
       })
       return respond(packAnswers.shift() ?? packAnswer)
+    }
+    if (path === '/functions/v1/delete-vehicle') {
+      deleteVehicleRequests.push(JSON.parse(String(init?.body)) as unknown)
+      return respond(deleteVehicleAnswer)
+    }
+    if (path === '/functions/v1/delete-account') {
+      deleteAccountRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: init?.body ?? null,
+      })
+      return respond(deleteAccountAnswer)
     }
     if (path === '/rest/v1/vehicles') {
       vehicleReads.push(url.searchParams)
@@ -490,6 +513,14 @@ export function startAuthServer() {
     /** The next calls of `generate-vehicle-pack` get these answers, in order, then the usual one. */
     answerNextPacks: (...next: Answer[]) => {
       packAnswers.push(...next)
+    },
+    /** The answer of `delete-account`. By default, it deletes the account. */
+    answerDeleteAccount: (next: Answer) => {
+      deleteAccountAnswer = next
+    },
+    /** The answer of `delete-vehicle`. By default, it deletes `VEHICLE_ID`. */
+    answerDeleteVehicle: (next: Answer) => {
+      deleteVehicleAnswer = next
     },
     /** The answer to every read of the vehicles. By default, `VEHICLE_ID` is processing. */
     answerVehicle: (next: Answer) => {

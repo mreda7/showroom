@@ -1,14 +1,16 @@
-import { ArrowLeft, LoaderCircle } from 'lucide-react'
+import { ArrowLeft, Car, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { CopyListing } from '@/components/copy-listing'
+import { DeleteVehicleButton } from '@/components/delete-vehicle-button'
 import { Page } from '@/components/page'
 import { StepProgress } from '@/components/step-progress'
 import { TextLink } from '@/components/text-link'
 import { Button } from '@/components/ui/button'
 import { VehicleDownloads } from '@/components/vehicle-downloads'
 import { readGarageProfile } from '@/lib/garage'
+import { isPhotoExpired } from '@/lib/photo-expiry'
 import { useUserId } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
 import {
@@ -170,6 +172,11 @@ function VehicleResult({ id }: { id: string }) {
       {view === 'processing' && <Processing />}
       {vehicle?.status === 'completed' && <CompletedPack vehicle={vehicle} />}
       {vehicle?.status === 'failed' && <FailedPack id={vehicle.id} />}
+      {vehicle && vehicle.status !== 'processing' && (
+        <div className="pt-6">
+          <DeleteVehicleButton vehicleId={vehicle.id} />
+        </div>
+      )}
     </Page>
   )
 }
@@ -246,13 +253,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function CompletedPack({ vehicle }: { vehicle: Vehicle }) {
+/** The photos before and after, their downloads and the day until which they stay. */
+function PackPhotos({ vehicle }: { vehicle: Vehicle }) {
   const urls = usePhotoUrls(vehicle)
-  const isPhoneMissing = useMissingPhone()
-  const { adCopy, photosExpireAt } = vehicle
+  const { photosExpireAt } = vehicle
 
   return (
-    <div className="space-y-6 pt-4">
+    <>
       <ul className="space-y-4">
         {vehicle.originalPhotos.map((path, index) => {
           const number = index + 1
@@ -288,6 +295,31 @@ function CompletedPack({ vehicle }: { vehicle: Vehicle }) {
         <p className="text-sm text-muted-foreground">
           {`Photos disponibles jusqu’au ${formatDay(photosExpireAt)}`}
         </p>
+      )}
+    </>
+  )
+}
+
+/** In place of the photos once they expired: Storage no longer serves them. */
+function ExpiredPhotos() {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-muted-foreground">
+      <Car aria-hidden="true" className="size-8" />
+      <p>Photos expirées</p>
+    </div>
+  )
+}
+
+function CompletedPack({ vehicle }: { vehicle: Vehicle }) {
+  const isPhoneMissing = useMissingPhone()
+  const { adCopy } = vehicle
+
+  return (
+    <div className="space-y-6 pt-4">
+      {isPhotoExpired(vehicle.photosExpireAt, new Date()) ? (
+        <ExpiredPhotos />
+      ) : (
+        <PackPhotos vehicle={vehicle} />
       )}
       {adCopy && (
         <div className="space-y-4">

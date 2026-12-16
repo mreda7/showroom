@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { readFailure, type OnRefused } from '@/lib/credits'
+import { isPhotoExpired } from '@/lib/photo-expiry'
 
 export const PAGE_SIZE = 20
 /** Long enough to load the image, short enough to be useless once copied. */
@@ -15,6 +16,7 @@ interface ListRow {
   status: Status
   created_at: string
   generated_photos: string[]
+  photos_expire_at: string | null
 }
 
 export interface VehicleSummary {
@@ -45,15 +47,20 @@ const LABELS: Record<Status, string> = {
   failed: 'Échoué',
 }
 
-/** The status label and the thumbnail of a row: Storage serves the outputs of completed vehicles only. */
-export function summarize(row: ListRow): VehicleSummary {
+/**
+ * The status label and the thumbnail of a row: Storage serves the outputs of completed vehicles only,
+ * until their photos expire.
+ */
+export function summarize(row: ListRow, now = new Date()): VehicleSummary {
+  const isExpired = row.status === 'completed' && isPhotoExpired(row.photos_expire_at, now)
   return {
     id: row.id,
     title: row.title,
     status: row.status,
-    label: LABELS[row.status],
+    label: isExpired ? 'Photos expirées' : LABELS[row.status],
     createdAt: row.created_at,
-    thumbnailPath: row.status === 'completed' ? (row.generated_photos[0] ?? null) : null,
+    thumbnailPath:
+      row.status === 'completed' && !isExpired ? (row.generated_photos[0] ?? null) : null,
   }
 }
 
@@ -70,7 +77,7 @@ export async function readVehicles(
   // Never the specs, the listing or the uploads: the list does not show them.
   let query = client
     .from('vehicles')
-    .select('id,title,status,created_at,generated_photos')
+    .select('id,title,status,created_at,generated_photos,photos_expire_at')
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(PAGE_SIZE + 1)
@@ -80,7 +87,8 @@ export async function readVehicles(
     .retry(false)
     .overrideTypes<ListRow[], { merge: false }>()
   if (error) return readFailure(status, error.code, onRefused)
-  const vehicles = data.slice(0, PAGE_SIZE).map(summarize)
+  const now = new Date()
+  const vehicles = data.slice(0, PAGE_SIZE).map((row) => summarize(row, now))
   const last = vehicles.at(-1)
   return data.length > PAGE_SIZE && last
     ? { vehicles, next: { createdAt: last.createdAt, id: last.id } }
