@@ -12,7 +12,9 @@
 // - customer: https://docs.stripe.com/api/customers/create (`metadata`);
 // - prices: https://docs.stripe.com/api/prices/list (`lookup_keys[]`, `active`; `type`, `currency`,
 //   `tax_behavior`, `recurring[interval]`);
-// - subscription: https://docs.stripe.com/api/subscriptions/retrieve.
+// - subscription: https://docs.stripe.com/api/subscriptions/retrieve,
+//   https://docs.stripe.com/api/subscriptions/list (`customer`, `status=all`, `limit`),
+//   https://docs.stripe.com/api/subscriptions/cancel (`DELETE`: the cancellation takes effect at once).
 
 const API = 'https://api.stripe.com/v1'
 export const STRIPE_VERSION = '2026-11-18.endive'
@@ -55,9 +57,17 @@ export interface SessionInput {
   origin: string
 }
 
+/** A subscription of a list: the fields that Checkout reads. */
+export interface ListedSubscription {
+  id: string
+  status: string
+}
+
 /** The calls that the payments make: Stripe, or the simulation of the local stack. */
 export interface StripeApi {
   listPrices(lookupKeys: string[]): Promise<StripePrice[]>
+  /** The last 10 subscriptions of the customer, whatever their status. */
+  listSubscriptions(customer: string): Promise<ListedSubscription[]>
   createCustomer(userId: string): Promise<string>
   createSession(input: SessionInput): Promise<StripeSession>
   retrieveSession(id: string): Promise<StripeSession>
@@ -107,12 +117,14 @@ export function sessionParams(input: SessionInput): Params {
 export interface StripeClient extends StripeApi {
   /** The subscription as Stripe holds it now: its fields are checked by the caller. */
   retrieveSubscription(id: string): Promise<unknown>
+  /** Cancels the subscription at once, and returns it: its fields are checked by the caller. */
+  cancelSubscription(id: string): Promise<unknown>
 }
 
 /** Throws an `Error` whose message is `stripe_status_<code>`: never the body, which may hold data. */
 export function createStripe(key: string): StripeClient {
   async function call<T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'DELETE',
     path: string,
     params: URLSearchParams,
     idempotencyKey?: string,
@@ -144,6 +156,18 @@ export function createStripe(key: string): StripeClient {
       const { data } = await call<{ data: StripePrice[] }>('GET', '/prices', params)
       return data
     },
+    async listSubscriptions(customer) {
+      const params = new URLSearchParams({ customer, status: 'all', limit: '10' })
+      const { data } = await call<{ data: unknown }>('GET', '/subscriptions', params)
+      if (!Array.isArray(data)) throw new Error('invalid_subscriptions')
+      return data.map((item: unknown) => {
+        const { id, status } = (item ?? {}) as Record<string, unknown>
+        if (typeof id !== 'string' || typeof status !== 'string') {
+          throw new Error('invalid_subscriptions')
+        }
+        return { id, status }
+      })
+    },
     async createCustomer(userId) {
       const params = new URLSearchParams({ 'metadata[user_id]': userId })
       const { id } = await call<{ id: string }>('POST', '/customers', params, `customer:${userId}`)
@@ -165,6 +189,10 @@ export function createStripe(key: string): StripeClient {
     async retrieveSubscription(id) {
       const path = `/subscriptions/${encodeURIComponent(id)}`
       return await call<unknown>('GET', path, new URLSearchParams())
+    },
+    async cancelSubscription(id) {
+      const path = `/subscriptions/${encodeURIComponent(id)}`
+      return await call<unknown>('DELETE', path, new URLSearchParams(), `duplicate:${id}`)
     },
   }
 }

@@ -188,6 +188,8 @@ function fakeStripe(catalogue: ListedPrice[] = FULL_CATALOGUE) {
       const keys = url.searchParams.getAll('lookup_keys[]')
       return reply({ data: catalogue.filter(({ lookup_key }) => keys.includes(lookup_key ?? '')) })
     }
+    // The customers of these tests have no subscription yet.
+    if (path === '/subscriptions') return reply({ object: 'list', data: [], has_more: false })
     if (path === '/customers') return reply({ id: `cus_test_${crypto.randomUUID().slice(0, 8)}` })
     const expires = Math.floor(Date.now() / 1000) + 24 * 60 * 60
     if (path === '/checkout/sessions') {

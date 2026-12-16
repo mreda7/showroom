@@ -3,7 +3,9 @@
 // closes its row. A subscription session only completes or expires its row: its credits come from the
 // invoices. A `customer.subscription.*` event stores the subscription as Stripe holds it now
 // (`sync_subscription`); an `invoice.paid` of a creation or a renewal grants the credits of the plan
-// once, until the end of the paid period (`grant_invoice`). The user is always the one of the Stripe
+// once, until the end of the paid period (`grant_invoice`). A user has one non-ended subscription at
+// most: when a sync finds two, the newer one is cancelled at once in Stripe, its credits stay, and any
+// refund is done by hand (`duplicate_subscription`). The user is always the one of the Stripe
 // customer. Any error answers 5xx, so Stripe delivers the event again; an event that can never apply
 // answers 200 and is ignored, so Stripe stops. Only Stripe IDs are read: never the billing details.
 
@@ -57,6 +59,8 @@ export interface BillingStore {
   syncSubscription(sync: SubscriptionSync): Promise<void>
   /** Grants the credits once per invoice. Throws `WrongOwner`. */
   grantInvoice(grant: InvoiceGrant): Promise<void>
+  /** The newer of two non-ended subscriptions of the user, or null when there is at most one. */
+  newerDuplicate(owner: string): Promise<string | null>
 }
 
 /** The subscription events: the provider, null when payments are not configured, and the store. */
@@ -268,6 +272,31 @@ async function handleCheckout(event: StripeEvent, store: Store): Promise<Respons
   return json({ received: true }, 200)
 }
 
+/**
+ * Two subscriptions paid anyway, for example two Checkouts completed in parallel: the newer one is
+ * cancelled at once, and its state stored. A failure throws, so Stripe delivers the event again; the
+ * idempotency key of the cancellation makes the retry safe.
+ */
+async function cancelDuplicate(
+  owner: string,
+  customer: string,
+  { payments, store }: { payments: SubscriptionPayments; store: BillingStore },
+) {
+  const duplicate = await store.newerDuplicate(owner)
+  if (!duplicate) return
+  const syncedAt = new Date()
+  const canceled = readSubscription(
+    await payments.cancelSubscription(duplicate),
+    duplicate,
+    customer,
+  )
+  log('duplicate_subscription', 200)
+  // Otherwise `customer.subscription.deleted` stores it.
+  if (canceled && canceled !== 'unknown_price') {
+    await store.syncSubscription({ owner, subscription: duplicate, syncedAt, ...canceled })
+  }
+}
+
 /** A `customer.subscription.*` or `invoice.paid` event. The user is the one of the customer. */
 async function handleBilling(event: StripeEvent, billing: Billing | undefined): Promise<Response> {
   const invoice = event.type === 'invoice.paid'
@@ -298,6 +327,7 @@ async function handleBilling(event: StripeEvent, billing: Billing | undefined): 
     if (state === 'unknown_price') return fail('unknown_price')
     if (!state) return ignore('invalid_event')
     await store.syncSubscription({ owner, subscription: ids.id, syncedAt, ...state })
+    await cancelDuplicate(owner, ids.customer, { payments, store })
   }
   return json({ received: true }, 200)
 }

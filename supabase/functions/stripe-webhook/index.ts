@@ -85,6 +85,11 @@ const billingStore: BillingStore = {
     if (error?.message === 'invalid_argument') throw new WrongOwner()
     if (error) throw error
   },
+  async newerDuplicate(owner) {
+    const { data, error } = await admin.rpc('newer_duplicate_subscription', { owner })
+    if (error) throw error
+    return typeof data === 'string' ? data : null
+  },
 }
 
 const get = (name: string) => Deno.env.get(name)

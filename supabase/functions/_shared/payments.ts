@@ -42,6 +42,8 @@ export interface Payments {
   createCustomer(userId: string): Promise<string>
   createSession(request: SessionRequest): Promise<Session>
   findSession(id: string): Promise<FoundSession>
+  /** Whether the customer has a non-ended subscription in the provider. */
+  hasSubscription(customer: string): Promise<boolean>
 }
 
 export type Plan = 'starter' | 'pro'
@@ -63,10 +65,25 @@ export interface SubscriptionPayments {
    * provider has no state: it answers `delivered`, the object of the event.
    */
   currentSubscription(id: string, delivered: unknown): Promise<unknown>
+  /**
+   * Cancels the subscription at once (Stripe: `DELETE /v1/subscriptions/{id}`), and returns it as the
+   * provider holds it then. The simulated provider has no subscription: it answers null.
+   */
+  cancelSubscription(id: string): Promise<unknown>
 }
 
 const MAX_CREDITS = 1000
 const PLANS: readonly Plan[] = ['starter', 'pro']
+
+/** The Stripe statuses of a subscription that has not ended: one per user at most. */
+export const NON_ENDED: readonly string[] = [
+  'incomplete',
+  'trialing',
+  'active',
+  'past_due',
+  'unpaid',
+  'paused',
+]
 
 /**
  * The French standard VAT rate: article 278 of the French tax code (Code général des impôts), on
@@ -133,12 +150,17 @@ export function createPayments(api: StripeApi): Payments {
       }
       return { status, url }
     },
+    async hasSubscription(customer) {
+      const subscriptions = await api.listSubscriptions(customer)
+      return subscriptions.some(({ status }) => NON_ENDED.includes(status))
+    },
   }
 }
 
 function createSubscriptionPayments(
   api: StripeApi,
   current: SubscriptionPayments['currentSubscription'],
+  cancel: SubscriptionPayments['cancelSubscription'],
 ): SubscriptionPayments {
   return {
     async plans() {
@@ -155,6 +177,7 @@ function createSubscriptionPayments(
       })
     },
     currentSubscription: current,
+    cancelSubscription: cancel,
   }
 }
 
@@ -183,6 +206,10 @@ const SIMULATED_PRICES: StripePrice[] = [
 export const simulatedStripe: StripeApi = {
   async listPrices(lookupKeys) {
     return SIMULATED_PRICES.filter(({ lookup_key }) => lookupKeys.includes(lookup_key ?? ''))
+  },
+  // No state: the subscriptions table of the database is the only check.
+  async listSubscriptions() {
+    return []
   },
   async createCustomer(userId) {
     return `cus_sim_${hex(userId)}`
@@ -236,7 +263,15 @@ export function chooseSubscriptionPayments(
   const stripe = chooseStripe(get)
   if (!stripe) return null
   if (stripe === 'simulated') {
-    return createSubscriptionPayments(simulatedStripe, async (_id, delivered) => delivered)
+    return createSubscriptionPayments(
+      simulatedStripe,
+      async (_id, delivered) => delivered,
+      async () => null,
+    )
   }
-  return createSubscriptionPayments(stripe, (id) => stripe.retrieveSubscription(id))
+  return createSubscriptionPayments(
+    stripe,
+    (id) => stripe.retrieveSubscription(id),
+    (id) => stripe.cancelSubscription(id),
+  )
 }

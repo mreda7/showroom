@@ -153,6 +153,32 @@ describe('the Stripe client', () => {
     expect(calls[0]?.method).toBe('GET')
   })
 
+  test('lists every subscription of the customer, whatever its status', async () => {
+    const listed = { id: 'sub_test_one', status: 'past_due' }
+    const calls = stubFetch(ok({ object: 'list', data: [listed], has_more: false }))
+
+    await expect(createStripe(KEY).listSubscriptions('cus_test_one')).resolves.toEqual([listed])
+    const url = new URL(calls[0]?.url ?? '')
+    expect(`${url.origin}${url.pathname}`).toBe('https://api.stripe.com/v1/subscriptions')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      customer: 'cus_test_one',
+      status: 'all',
+      limit: '10',
+    })
+    expect(calls[0]?.method).toBe('GET')
+  })
+
+  test('cancels a subscription at once, with an idempotency key of the duplicate', async () => {
+    const canceled = { id: 'sub_test_one', status: 'canceled' }
+    const calls = stubFetch(ok(canceled))
+
+    await expect(createStripe(KEY).cancelSubscription('sub_test_one')).resolves.toEqual(canceled)
+    expect(calls[0]?.url).toBe('https://api.stripe.com/v1/subscriptions/sub_test_one')
+    expect(calls[0]?.method).toBe('DELETE')
+    expect(calls[0]?.headers.get('Idempotency-Key')).toBe('duplicate:sub_test_one')
+    expect(calls[0]?.headers.get('Stripe-Version')).toBe(STRIPE_VERSION)
+  })
+
   test('an error throws its status only, never the body', async () => {
     stubFetch(
       () =>
