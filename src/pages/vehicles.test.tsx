@@ -394,9 +394,17 @@ const balanceCard = () => screen.getByRole('region', { name: 'Packs restants' })
 const vehicleSection = () => screen.getByRole('region', { name: 'Vos véhicules' })
 const rows = () => within(vehicleSection()).queryAllByRole('listitem')
 const showMore = () => within(vehicleSection()).queryByRole('button', { name: 'Afficher plus' })
+const moreButton = () => within(vehicleSection()).getByRole('button', { name: 'Afficher plus' })
 const thumbnail = (row: HTMLElement) => within(row).queryByRole('presentation')
 const reports = () => vi.mocked(reportError).mock.calls.map(([error]) => String(error))
 const failure = { status: 500, body: { code: 'XX000', message: 'Véhicule 1 fictitious-user' } }
+
+/** The item at this position, which the test needs. */
+function at<T>(items: T[], index: number): T {
+  const item = items[index]
+  if (item === undefined) throw new Error(`nothing at ${String(index)}`)
+  return item
+}
 
 /** `count` completed rows, each one second older than the previous one. */
 const page = (count: number, from = 1) =>
@@ -512,9 +520,10 @@ test('a row shows its title, its day in Paris and its status as text', async () 
 })
 
 test('only completed rows get a thumbnail, all signed at once for 60 seconds', async () => {
-  const [first, second, third] = page(3)
+  const three = page(3)
+  const [first, second, third] = [at(three, 0), at(three, 1), at(three, 2)]
   server.answerVehicle(
-    vehicleList(first!, { ...second!, status: 'processing' }, { ...third!, status: 'failed' }),
+    vehicleList(first, { ...second, status: 'processing' }, { ...third, status: 'failed' }),
   )
   await openList()
 
@@ -530,7 +539,7 @@ test('only completed rows get a thumbnail, all signed at once for 60 seconds', a
   expect(image).toHaveAttribute('src', expect.stringContaining('token=list-token'))
   expect(thumbnail(processing)).not.toBeInTheDocument()
   expect(thumbnail(failed)).not.toBeInTheDocument()
-  expect(outputBatchSigns).toEqual([{ paths: [first!.generated_photos[0]], expiresIn: 60 }])
+  expect(outputBatchSigns).toEqual([{ paths: [first.generated_photos[0]], expiresIn: 60 }])
 })
 
 test.each([['offline' as const], [failure]])(
@@ -558,7 +567,7 @@ test('a thumbnail that does not load leaves the placeholder', async () => {
     if (!found || !thumbnail(found)) throw new Error('no thumbnail')
     return found
   })
-  fireEvent.error(thumbnail(row)!)
+  fireEvent.error(within(row).getByRole('presentation'))
 
   expect(thumbnail(row)).not.toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -608,12 +617,12 @@ test('exactly 20 vehicles show without "Afficher plus"', async () => {
 
 test('with 21 vehicles, 20 show, and "Afficher plus" adds the next one and moves the focus to it', async () => {
   const first = page(21)
-  server.answerNextVehicles(vehicleList(...first), vehicleList(first[20]!))
+  server.answerNextVehicles(vehicleList(...first), vehicleList(at(first, 20)))
   await openList()
 
   await vi.waitFor(() => expect(rows()).toHaveLength(20))
   expect(within(vehicleSection()).queryByText('Véhicule 21')).not.toBeInTheDocument()
-  fireEvent.click(showMore()!)
+  fireEvent.click(moreButton())
 
   await vi.waitFor(() => expect(rows()).toHaveLength(21))
   expect(rows()[20]).toHaveTextContent('Véhicule 21')
@@ -627,7 +636,7 @@ test('while the next page is read, the button says it loads and is disabled', as
   await openList()
 
   await vi.waitFor(() => expect(rows()).toHaveLength(20))
-  fireEvent.click(showMore()!)
+  fireEvent.click(moreButton())
 
   expect(
     await within(vehicleSection()).findByRole('button', { name: 'Chargement…' }),
@@ -636,13 +645,13 @@ test('while the next page is read, the button says it loads and is disabled', as
 
 test('the next page starts after the last row shown, without duplicate', async () => {
   const first = page(21)
-  const last = first[19]!
+  const last = at(first, 19)
   // A vehicle created meanwhile is newer: the cursor leaves it out of the next page.
-  server.answerNextVehicles(vehicleList(...first), vehicleList(first[20]!))
+  server.answerNextVehicles(vehicleList(...first), vehicleList(at(first, 20)))
   await openList()
 
   await vi.waitFor(() => expect(rows()).toHaveLength(20))
-  fireEvent.click(showMore()!)
+  fireEvent.click(moreButton())
   await vi.waitFor(() => expect(rows()).toHaveLength(21))
 
   expect(vehicleReads[1]?.get('or')).toBe(
@@ -657,7 +666,7 @@ test('an unreadable next page keeps the rows and the button', async () => {
   await openList()
 
   await vi.waitFor(() => expect(rows()).toHaveLength(20))
-  fireEvent.click(showMore()!)
+  fireEvent.click(moreButton())
 
   expect(await within(vehicleSection()).findByRole('alert')).toHaveTextContent(
     'Impossible de charger la suite.',
@@ -693,15 +702,15 @@ test('an offline read is not reported', async () => {
 })
 
 test('no report holds a title, an id, a path or a signed URL', async () => {
-  const [first] = page(1)
-  server.answerNextVehicles(vehicleList(first!), failure)
+  const first = at(page(1), 0)
+  server.answerNextVehicles(vehicleList(first), failure)
   server.answerOutputBatchSign(failure)
   await openList()
   await vi.waitFor(() => expect(outputBatchSigns).toHaveLength(1))
 
   for (const report of reports()) {
-    expect(report).not.toContain(first!.title)
-    expect(report).not.toContain(first!.id)
+    expect(report).not.toContain(first.title)
+    expect(report).not.toContain(first.id)
     expect(report).not.toContain('list-token')
   }
 })
