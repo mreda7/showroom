@@ -78,6 +78,13 @@
       "verify_jwt": false,
       "static_files": ["./functions/_shared/fonts/*.ttf"],
     },
+    // Anonymous by design: the function limits by IP. Publishable keys are not JWTs, so the gateway
+    // could not check them (https://supabase.com/docs/guides/api/api-keys, not re-checked when written,
+    // 2026-12-16). The font of the watermark is read from disk.
+    "demo-preview": {
+      "verify_jwt": false,
+      "static_files": ["./functions/_shared/fonts/*.ttf"],
+    },
   },
 
   // Secrets of the local Edge Functions only: hosted projects never read this file
@@ -95,6 +102,11 @@
       "IMAGE_PROVIDER": "simulated",
       "RAW_UPLOADS_CLEANUP_SECRET": "local-only-raw-uploads-cleanup",
       "VEHICLE_PACK_TASK_SECRET": "local-only-vehicle-pack-task",
+      "DEMO_IP_SECRET": "local-only-demo-ip-secret-never-on-a-hosted-project",
+      // A local test value, not the cap of any hosted project.
+      "DEMO_DAILY_CAP": "100000",
+      // The tests send the client IP in X-Demo-Test-Ip. Never set on a hosted project.
+      "DEMO_TRUST_TEST_IP": "true",
     },
   },
 }
