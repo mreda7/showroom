@@ -4,11 +4,12 @@ import { Link, useSearchParams } from 'react-router'
 import { Page } from '@/components/page'
 import { TextLink } from '@/components/text-link'
 import { Button } from '@/components/ui/button'
-import { explainCheckout, startCheckout } from '@/lib/checkout'
+import { explainCheckout, rememberOffer, startCheckout } from '@/lib/checkout'
 import { reportError } from '@/lib/monitoring'
 import { readOffers, type Offer } from '@/lib/offers'
 import { useUserId } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
+import { useSubscription } from '@/lib/use-subscription'
 
 const NAMES: Record<Offer['id'], string> = {
   discovery: 'Pack Découverte',
@@ -16,7 +17,9 @@ const NAMES: Record<Offer['id'], string> = {
   pro: 'Pro',
 }
 const PERIODS: Record<NonNullable<Offer['interval']>, string> = { month: 'mois', year: 'an' }
-const SOON = 'Les abonnements arrivent bientôt : ils ne peuvent pas encore être choisis.'
+const SOON = 'Cette formule ne peut pas encore être choisie.'
+const SUBSCRIBED = 'Abonnement en cours'
+const SUBSCRIBED_REASON = 'Gérez votre abonnement depuis la page Mes véhicules.'
 
 const EUROS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 
@@ -26,10 +29,12 @@ const formatAmount = (cents: number) => EUROS.format(cents / 100)
 interface OfferCardProps {
   offer: Offer
   isOpening: boolean
+  /** A non-ended subscription exists: no plan can be chosen. */
+  isSubscribed: boolean
   onChoose: () => void
 }
 
-function OfferCard({ offer, isOpening, onChoose }: OfferCardProps) {
+function OfferCard({ offer, isOpening, isSubscribed, onChoose }: OfferCardProps) {
   const headingId = useId()
   const reasonId = useId()
   const name = NAMES[offer.id]
@@ -57,7 +62,7 @@ function OfferCard({ offer, isOpening, onChoose }: OfferCardProps) {
       {isPack && (
         <p className="text-sm text-muted-foreground">Sans expiration · 6 photos par pack</p>
       )}
-      {isPack ? (
+      {isPack || (offer.available && !isSubscribed) ? (
         <Button
           type="button"
           size="card"
@@ -66,7 +71,7 @@ function OfferCard({ offer, isOpening, onChoose }: OfferCardProps) {
           aria-busy={isOpening}
           onClick={onChoose}
         >
-          Choisir le {name}
+          {isPack ? `Choisir le ${name}` : `Choisir ${name}`}
         </Button>
       ) : (
         <>
@@ -77,10 +82,10 @@ function OfferCard({ offer, isOpening, onChoose }: OfferCardProps) {
             disabled
             aria-describedby={reasonId}
           >
-            Bientôt disponible
+            {isSubscribed ? SUBSCRIBED : 'Bientôt disponible'}
           </Button>
           <p id={reasonId} className="text-sm text-muted-foreground">
-            {SOON}
+            {isSubscribed ? SUBSCRIBED_REASON : SOON}
           </p>
         </>
       )}
@@ -98,6 +103,9 @@ export function OffersPage() {
   const [attempt, setAttempt] = useState(0)
   const [isOpening, setIsOpening] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string>()
+  const { subscription, refresh: readSubscriptionAgain } = useSubscription()
+  // Unreadable: the plans stay open, and `checkout` refuses a second subscription.
+  const isSubscribed = typeof subscription === 'object' && subscription !== null
 
   useEffect(() => {
     heading.current?.focus()
@@ -124,18 +132,23 @@ export function OffersPage() {
     void startCheckout(supabase, offer.id, userId, window.location.origin).then((answer) => {
       if (answer.result === 'accepted') {
         // A top-level navigation: the page stays busy until it leaves.
+        rememberOffer(offer.id)
         window.location.assign(answer.url)
         return
       }
       setIsOpening(false)
       setCheckoutError(explainCheckout(answer))
       if (answer.result === 'already_bought') setAttempt((count) => count + 1)
+      if (answer.result === 'already_subscribed') readSubscriptionAgain()
     })
   }
 
-  const shown = Array.isArray(offers)
-    ? offers.filter((offer) => offer.kind !== 'pack' || offer.available)
-    : []
+  // The plans show once the subscription is read: never enabled, then disabled.
+  const isLoading = offers === undefined || (Array.isArray(offers) && subscription === undefined)
+  const shown =
+    Array.isArray(offers) && !isLoading
+      ? offers.filter((offer) => offer.kind !== 'pack' || offer.available)
+      : []
 
   return (
     <Page title="Offres" headingRef={heading}>
@@ -149,7 +162,7 @@ export function OffersPage() {
           </TextLink>
         </div>
       )}
-      {offers === undefined && (
+      {isLoading && (
         <p role="status" className="py-4 text-muted-foreground">
           Chargement des offres…
         </p>
@@ -170,13 +183,14 @@ export function OffersPage() {
           </Button>
         </div>
       )}
-      {Array.isArray(offers) && (
+      {Array.isArray(offers) && !isLoading && (
         <div className="space-y-4 pt-4">
           {shown.map((offer) => (
             <OfferCard
               key={offer.id}
               offer={offer}
               isOpening={isOpening}
+              isSubscribed={isSubscribed}
               onChoose={() => {
                 choose(offer)
               }}

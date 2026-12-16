@@ -6,6 +6,7 @@ import type { OfferId } from '@/lib/offers'
 /** The refusals of `checkout` that the user can act on. */
 export const CHECKOUT_REFUSALS = [
   'already_bought',
+  'already_subscribed',
   'checkout_busy',
   'rate_limited',
   'payments_unavailable',
@@ -23,6 +24,7 @@ export type CheckoutAnswer =
 
 const MESSAGES: Record<Exclude<CheckoutAnswer['result'], 'accepted'>, string> = {
   already_bought: 'Vous avez déjà acheté le Pack Découverte.',
+  already_subscribed: 'Vous avez déjà un abonnement.',
   checkout_busy: 'Un paiement est déjà en cours. Réessayez dans un instant.',
   rate_limited: 'Trop de tentatives. Réessayez dans une heure.',
   payments_unavailable: 'Le paiement est momentanément indisponible. Réessayez plus tard.',
@@ -35,6 +37,27 @@ const MESSAGES: Record<Exclude<CheckoutAnswer['result'], 'accepted'>, string> = 
 export function explainCheckout(answer: Exclude<CheckoutAnswer, { result: 'accepted' }>): string {
   if (answer.result === 'unexpected') reportError(new Error(`Unexpected answer: ${answer.detail}`))
   return MESSAGES[answer.result]
+}
+
+const CHOSEN_KEY = 'showroom:checkout-offer'
+
+/** Kept for the payment return page, whose address holds only the session id. */
+export function rememberOffer(offer: OfferId) {
+  try {
+    sessionStorage.setItem(CHOSEN_KEY, offer)
+  } catch {
+    // Storage off: the return page reads the ledger, as for the Discovery Pack.
+  }
+}
+
+/** Whether the last offer chosen in this tab is a subscription. */
+export function choseSubscription(): boolean {
+  try {
+    const offer = sessionStorage.getItem(CHOSEN_KEY)
+    return offer === 'starter' || offer === 'pro'
+  } catch {
+    return false
+  }
 }
 
 const STRIPE_CHECKOUT = 'https://checkout.stripe.com/'
