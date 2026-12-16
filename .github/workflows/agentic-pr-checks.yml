@@ -9,6 +9,8 @@ name: Agentic PR checks
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+    # Not the pull requests into story branches: the software factory checks the pull requests of its tickets.
+    branches-ignore: ['story/**']
 
 permissions:
   contents: read
