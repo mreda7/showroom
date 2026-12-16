@@ -410,6 +410,24 @@ describe('credits and account', () => {
     expect(await vehiclesOf(user.id)).toHaveLength(1)
   })
 
+  test('a subscription credit, granted by a paid invoice, allows 6 photos', async () => {
+    const user = await newUser()
+    await spendTrial(user.id)
+    const { error } = await actors.admin.rpc('grant_invoice', {
+      owner: user.id,
+      invoice: `in_test_${crypto.randomUUID().replaceAll('-', '')}`,
+      credits: 1,
+      expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    })
+    if (error) throw error
+    const draft = await newDraft(user, 6)
+
+    const answer = await generate(user.client, draft.body)
+
+    expect(answer).toMatchObject({ status: 200, body: { status: 'processing' } })
+    expect(await vehiclesOf(user.id)).toHaveLength(1)
+  })
+
   test('no credit: no_credit', async () => {
     const user = await newUser()
     await spendTrial(user.id)

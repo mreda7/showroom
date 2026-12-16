@@ -1,15 +1,14 @@
 // Lists the offers with their prices, read from Stripe: the repository holds no price. Each Price is
-// checked by the catalogue of `_shared/payments.ts`, then its amount is shown excl. and incl. VAT.
+// checked by the catalogue of `_shared/payments.ts`, then its amount is shown excl. and incl. VAT. A plan
+// is available when its Price is monthly; a plan without a Price is listed, unavailable, without amounts.
 
-import { checkPrice, type Offer } from '../_shared/payments.ts'
+import { checkPrice, isMonthly, type Offer, vatAmounts } from '../_shared/payments.ts'
 import type { StripePrice } from '../_shared/stripe.ts'
 
-/** A Stripe Price with the fields that only this function reads. */
-export interface ListedPrice extends StripePrice {
-  /** `inclusive`, `exclusive` or `unspecified`: anything but `inclusive` counts as exclusive. */
-  tax_behavior?: string | null
-  recurring?: { interval: string } | null
-}
+export { FRANCE_VAT_RATE, vatAmounts } from '../_shared/payments.ts'
+
+/** A Stripe Price, with its billing interval. */
+export type ListedPrice = StripePrice
 
 /** The Prices of the provider. Throws when the provider fails. */
 export interface Prices {
@@ -24,16 +23,7 @@ export interface Store {
   discoveryBought(userId: string): Promise<boolean>
 }
 
-/**
- * The French standard VAT rate: article 278 of the French tax code (Code général des impôts), on
- * Légifrance, "Le taux normal de la taxe sur la valeur ajoutée est fixé à 20 %", in force since
- * 2014-01-01. Checked 2026-12-16 against that text, not on the site: the VAT advice confirms it.
- */
-export const FRANCE_VAT_RATE = 0.2
-
 const OFFERS: readonly Offer[] = ['discovery', 'starter', 'pro']
-/** Subscriptions open with M4-US2. */
-const SUBSCRIPTIONS_OPEN = false
 const INTERVALS: readonly string[] = ['month', 'year']
 /** Every provider call is cut here, whatever the provider does. */
 const PROVIDER_TIMEOUT_MS = 10_000
@@ -54,13 +44,14 @@ const STATUS = {
 
 type ErrorCode = keyof typeof STATUS
 
+/** Credits, interval and amounts are null for a plan that has no Price in the catalogue. */
 export interface OfferView {
   id: Offer
   kind: 'pack' | 'subscription'
-  credits: number
+  credits: number | null
   interval: 'month' | 'year' | null
-  amountExclVat: number
-  amountInclVat: number
+  amountExclVat: number | null
+  amountInclVat: number | null
   currency: 'eur'
   available: boolean
 }
@@ -96,29 +87,21 @@ async function listPrices(prices: Prices): Promise<ListedPrice[]> {
   }
 }
 
-/** `numerator / denominator` rounded half-up, for non-negative integers: no floating point error. */
-const divideHalfUp = (numerator: number, denominator: number) =>
-  Math.floor((2 * numerator + denominator) / (2 * denominator))
-
-/** The amounts in cents. The rate goes through basis points, so the arithmetic stays exact. */
-export function vatAmounts(
-  unitAmount: number,
-  taxBehavior: ListedPrice['tax_behavior'],
-): { amountExclVat: number; amountInclVat: number } {
-  const base = 10_000
-  const withVat = base + Math.round(FRANCE_VAT_RATE * base)
-  if (taxBehavior === 'inclusive') {
-    return {
-      amountExclVat: divideHalfUp(unitAmount * base, withVat),
-      amountInclVat: unitAmount,
-    }
-  }
-  return { amountExclVat: unitAmount, amountInclVat: divideHalfUp(unitAmount * withVat, base) }
-}
-
 /** The view of an offer, or `Unavailable` when its Price is missing or outside the contract. */
 function view(offer: Offer, listed: ListedPrice[], bought: boolean): OfferView {
   const price = listed.find(({ lookup_key }) => lookup_key === offer)
+  if (!price && offer !== 'discovery') {
+    return {
+      id: offer,
+      kind: 'subscription',
+      credits: null,
+      interval: null,
+      amountExclVat: null,
+      amountInclVat: null,
+      currency: 'eur',
+      available: false,
+    }
+  }
   const entry = checkPrice(offer, price)
   const amount = price?.unit_amount
   if (!price || !entry || typeof amount !== 'number' || !Number.isSafeInteger(amount)) {
@@ -135,7 +118,7 @@ function view(offer: Offer, listed: ListedPrice[], bought: boolean): OfferView {
     interval: interval as OfferView['interval'],
     ...vatAmounts(amount, price.tax_behavior),
     currency: 'eur',
-    available: pack ? !bought : SUBSCRIPTIONS_OPEN,
+    available: pack ? !bought : isMonthly(price),
   }
 }
 

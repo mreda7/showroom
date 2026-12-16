@@ -3,13 +3,14 @@ import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from '@s
 import { explain } from '@/lib/account-messages'
 
 export interface AccountDeletionAnswer {
-  result: 'accepted' | 'reauthenticate' | 'processing' | 'network' | 'unexpected'
+  result: 'accepted' | 'reauthenticate' | 'processing' | 'payments' | 'network' | 'unexpected'
   /** Only for an unexpected answer: the status, never an id. */
   detail?: string
 }
 
 export const REAUTHENTICATE = 'Pour supprimer votre compte, reconnectez-vous.'
 const PROCESSING = 'Un véhicule est encore en préparation. Réessayez une fois le pack terminé.'
+const PAYMENTS = 'Le paiement est momentanément indisponible. Réessayez plus tard.'
 
 /** The code of an error answer of the function, or nothing. */
 async function errorCode(response: Response): Promise<unknown> {
@@ -40,6 +41,9 @@ export async function deleteAccount(
     if (status === 409 && (await errorCode(response)) === 'processing') {
       return { result: 'processing' }
     }
+    if (status === 503 && (await errorCode(response)) === 'payments_unavailable') {
+      return { result: 'payments' }
+    }
     return { result: 'unexpected', detail: `delete account ${status}` }
   }
   if (error) return { result: 'unexpected', detail: 'delete account relay' }
@@ -56,5 +60,6 @@ export function explainAccountDeletion({
   if (result === 'accepted') return undefined
   if (result === 'reauthenticate') return REAUTHENTICATE
   if (result === 'processing') return PROCESSING
+  if (result === 'payments') return PAYMENTS
   return explain({ result, detail })
 }
