@@ -262,6 +262,15 @@ export const offerRequests: string[] = []
 /** The owner header and the body of each call of the function `checkout`, in order. */
 export const checkoutRequests: { owner: string | null; body: unknown }[] = []
 
+/** The method and the query of each request of the browser on the credit ledger, in order. */
+export const ledgerRequests: { method: string; query: URLSearchParams }[] = []
+
+/** The answer of the server to a read of the ledger: the entry of this amount, or none. */
+export const ledgerEntry = (amount?: number): Answer => ({
+  status: 200,
+  body: amount === undefined ? [] : [{ amount }],
+})
+
 /** The paths of every Edge Function or `rpc` call of the browser, in order. */
 export const serverCalls: string[] = []
 
@@ -290,6 +299,9 @@ export function startAuthServer() {
   deleteAccountRequests.length = 0
   offerRequests.length = 0
   checkoutRequests.length = 0
+  ledgerRequests.length = 0
+  const ledgerAnswers: Answer[] = []
+  let ledgerAnswer = ledgerEntry()
   const offerAnswers: Answer[] = []
   let offerAnswer: Answer = offerList()
   let checkoutAnswer: Answer = { status: 200, body: { url: CHECKOUT_URL, reused: false } }
@@ -468,6 +480,10 @@ export function startAuthServer() {
       rawDeletes.push(...prefixes)
       return respond(rawDeleteAnswer)
     }
+    if (path === '/rest/v1/credit_ledger') {
+      ledgerRequests.push({ method: init?.method ?? 'GET', query: url.searchParams })
+      return respond(ledgerAnswers.shift() ?? ledgerAnswer)
+    }
     if (path === '/rest/v1/credit_balances') {
       creditRequests.push(url.searchParams)
       return respond(creditAnswer)
@@ -597,6 +613,14 @@ export function startAuthServer() {
     /** The next calls of `offers` get these answers, in order, then the usual one. */
     answerNextOffers: (...next: Answer[]) => {
       offerAnswers.push(...next)
+    },
+    /** The answer to every read of the ledger. By default, no entry. */
+    answerLedger: (next: Answer) => {
+      ledgerAnswer = next
+    },
+    /** The next reads of the ledger get these answers, in order, then the usual one. */
+    answerNextLedger: (...next: Answer[]) => {
+      ledgerAnswers.push(...next)
     },
     /** The answer of `checkout`. By default, it opens `CHECKOUT_URL`. */
     answerCheckout: (next: Answer) => {
