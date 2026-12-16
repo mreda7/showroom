@@ -202,6 +202,66 @@ export const deleteVehicleRequests: unknown[] = []
 /** The owner header and the body of each call of the function `delete-account`, in order. */
 export const deleteAccountRequests: { owner: string | null; body: unknown }[] = []
 
+/** An offer as the function `offers` gives it. The amounts are fictitious, in cents. */
+export interface OfferRow {
+  id: 'discovery' | 'starter' | 'pro'
+  kind: 'pack' | 'subscription'
+  credits: number
+  interval: 'month' | 'year' | null
+  amountExclVat: number
+  amountInclVat: number
+  currency: 'eur'
+  available: boolean
+}
+
+/** Fictitious offers: no real price in this repository. */
+export const OFFER_ROWS: OfferRow[] = [
+  {
+    id: 'discovery',
+    kind: 'pack',
+    credits: 7,
+    interval: null,
+    amountExclVat: 1234,
+    amountInclVat: 1481,
+    currency: 'eur',
+    available: true,
+  },
+  {
+    id: 'starter',
+    kind: 'subscription',
+    credits: 11,
+    interval: 'month',
+    amountExclVat: 4321,
+    amountInclVat: 5185,
+    currency: 'eur',
+    available: false,
+  },
+  {
+    id: 'pro',
+    kind: 'subscription',
+    credits: 33,
+    interval: 'month',
+    amountExclVat: 9876,
+    amountInclVat: 11851,
+    currency: 'eur',
+    available: false,
+  },
+]
+
+/** The answer of `offers`: the fictitious offers, changed by `values`. */
+export const offerList = (values: Partial<Record<OfferRow['id'], Partial<OfferRow>>> = {}) => ({
+  status: 200,
+  body: { offers: OFFER_ROWS.map((row) => ({ ...row, ...values[row.id] })) },
+})
+
+/** The Checkout page that the function `checkout` opens by default. */
+export const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_fictitious'
+
+/** The method of each call of the function `offers`, in order. */
+export const offerRequests: string[] = []
+/** The owner header and the body of each call of the function `checkout`, in order. */
+export const checkoutRequests: { owner: string | null; body: unknown }[] = []
+
 /** The paths of every Edge Function or `rpc` call of the browser, in order. */
 export const serverCalls: string[] = []
 
@@ -228,6 +288,11 @@ export function startAuthServer() {
   serverCalls.length = 0
   deleteVehicleRequests.length = 0
   deleteAccountRequests.length = 0
+  offerRequests.length = 0
+  checkoutRequests.length = 0
+  const offerAnswers: Answer[] = []
+  let offerAnswer: Answer = offerList()
+  let checkoutAnswer: Answer = { status: 200, body: { url: CHECKOUT_URL, reused: false } }
   let deleteAccountAnswer: Answer = { status: 200, body: { deleted: true } }
   let deleteVehicleAnswer: Answer = { status: 200, body: { deleted: VEHICLE_ID } }
   let outputBatchAnswer: Answer | undefined
@@ -335,6 +400,17 @@ export function startAuthServer() {
         body: JSON.parse(String(init?.body)) as Record<string, unknown>,
       })
       return respond(packAnswers.shift() ?? packAnswer)
+    }
+    if (path === '/functions/v1/offers') {
+      offerRequests.push(init?.method ?? 'GET')
+      return respond(offerAnswers.shift() ?? offerAnswer)
+    }
+    if (path === '/functions/v1/checkout') {
+      checkoutRequests.push({
+        owner: new Headers(init?.headers).get('X-Garage-Owner'),
+        body: init?.body ? (JSON.parse(String(init.body)) as unknown) : null,
+      })
+      return respond(checkoutAnswer)
     }
     if (path === '/functions/v1/delete-vehicle') {
       deleteVehicleRequests.push(JSON.parse(String(init?.body)) as unknown)
@@ -513,6 +589,18 @@ export function startAuthServer() {
     /** The next calls of `generate-vehicle-pack` get these answers, in order, then the usual one. */
     answerNextPacks: (...next: Answer[]) => {
       packAnswers.push(...next)
+    },
+    /** The answer of `offers`. By default, the fictitious offers. */
+    answerOffers: (next: Answer) => {
+      offerAnswer = next
+    },
+    /** The next calls of `offers` get these answers, in order, then the usual one. */
+    answerNextOffers: (...next: Answer[]) => {
+      offerAnswers.push(...next)
+    },
+    /** The answer of `checkout`. By default, it opens `CHECKOUT_URL`. */
+    answerCheckout: (next: Answer) => {
+      checkoutAnswer = next
     },
     /** The answer of `delete-account`. By default, it deletes the account. */
     answerDeleteAccount: (next: Answer) => {
