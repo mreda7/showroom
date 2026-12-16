@@ -3,13 +3,19 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { reportError } from '@/lib/monitoring'
 import {
+  creditRequests,
+  credits,
+  listRow,
   LOGO_PATH,
   logoRequests,
   openSession,
+  outputBatchSigns,
   profile,
   profileRequests,
   signRequests,
   startAuthServer,
+  vehicleList,
+  vehicleReads,
 } from '@/test/auth-server'
 import { findTitle, open } from '@/test/open'
 
@@ -27,6 +33,7 @@ let server: ReturnType<typeof startAuthServer>
 
 beforeEach(() => {
   server = startAuthServer()
+  server.answerVehicle(vehicleList())
   openSession()
 })
 
@@ -65,23 +72,25 @@ function choose(file: File) {
 
 const lastReport = () => String(vi.mocked(reportError).mock.lastCall?.[0])
 
-test('the profile shows after the vehicles and before "Se déconnecter"', async () => {
+test('the page shows the balance, the vehicles, the profile, the subscription, then the sign-out', async () => {
   await openProfile()
 
-  const main = screen.getByRole('main')
   const order = [
     screen.getByRole('heading', { level: 1, name: 'Mes véhicules' }),
-    within(main).getByText('Bientôt disponible.'),
+    screen.getByRole('heading', { level: 2, name: 'Packs restants' }),
+    screen.getByRole('heading', { level: 2, name: 'Vos véhicules' }),
     screen.getByRole('heading', { level: 2, name: 'Profil garage' }),
     screen.getByRole('button', { name: 'Ajouter mon logo' }),
     nameField(),
     phoneField(),
     saveButton(),
+    screen.getByRole('heading', { level: 2, name: 'Abonnement' }),
     screen.getByRole('button', { name: 'Se déconnecter' }),
   ]
   for (const [index, element] of order.slice(1).entries()) {
     expect(order[index]?.compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   }
+  expect(screen.queryByText('Bientôt disponible.')).not.toBeInTheDocument()
 })
 
 test('while the profile is read, no field shows', async () => {
@@ -378,4 +387,320 @@ test('a logo that does not load leaves the square "Logo", without alert', async 
   expect(await screen.findByText('Logo')).toBeVisible()
   expect(logo()).not.toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+const balanceCard = () => screen.getByRole('region', { name: 'Packs restants' })
+const vehicleSection = () => screen.getByRole('region', { name: 'Vos véhicules' })
+const rows = () => within(vehicleSection()).queryAllByRole('listitem')
+const showMore = () => within(vehicleSection()).queryByRole('button', { name: 'Afficher plus' })
+const thumbnail = (row: HTMLElement) => within(row).queryByRole('presentation')
+const reports = () => vi.mocked(reportError).mock.calls.map(([error]) => String(error))
+const failure = { status: 500, body: { code: 'XX000', message: 'Véhicule 1 fictitious-user' } }
+
+/** `count` completed rows, each one second older than the previous one. */
+const page = (count: number, from = 1) =>
+  Array.from({ length: count }, (_, index) =>
+    listRow(from + index, {
+      created_at: new Date(Date.UTC(2026, 11, 16, 10, 0, 60 - from - index)).toISOString(),
+    }),
+  )
+
+async function openList() {
+  open('/vehicules')
+  await findTitle('Mes véhicules')
+  await vi.waitFor(() => expect(vehicleReads).toHaveLength(1))
+}
+
+test('the balance shows with the badge "Essai gratuit"', async () => {
+  await openList()
+
+  expect(await within(balanceCard()).findByText('1')).toBeVisible()
+  expect(within(balanceCard()).getByText('Essai gratuit')).toBeVisible()
+  expect(creditRequests[0]?.get('select')).toBe('balance,trial,subscription,purchase')
+  expect(screen.queryByText(/Offre Découverte/)).not.toBeInTheDocument()
+})
+
+test('without a balance row, the balance is 0 with the badge "Essai gratuit"', async () => {
+  server.answerCredits(credits())
+  await openList()
+
+  expect(await within(balanceCard()).findByText('0')).toBeVisible()
+  expect(within(balanceCard()).getByText('Essai gratuit')).toBeVisible()
+})
+
+test.each([{ purchase: 3 }, { subscription: 3 }])(
+  'a paid balance %j has no badge',
+  async (paid) => {
+    server.answerCredits(credits(paid))
+    await openList()
+
+    expect(await within(balanceCard()).findByText('3')).toBeVisible()
+    expect(within(balanceCard()).queryByText('Essai gratuit')).not.toBeInTheDocument()
+  },
+)
+
+test('while the balance is read, it shows a dash and says it loads', async () => {
+  server.answerCredits('pending')
+  await openList()
+
+  expect(within(balanceCard()).getByText('—')).toHaveAttribute('aria-hidden', 'true')
+  expect(within(balanceCard()).getByRole('status')).toHaveTextContent('Chargement…')
+  expect(within(balanceCard()).queryByText('Essai gratuit')).not.toBeInTheDocument()
+})
+
+test('an unreadable balance can be read again', async () => {
+  server.answerCredits(failure)
+  await openList()
+
+  expect(await within(balanceCard()).findByRole('alert')).toHaveTextContent('Solde indisponible.')
+  server.answerCredits(credits({ trial: 1 }))
+  fireEvent.click(within(balanceCard()).getByRole('button', { name: 'Réessayer' }))
+
+  expect(await within(balanceCard()).findByText('1')).toBeVisible()
+  expect(within(balanceCard()).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('the subscription card says that paid offers come soon', async () => {
+  await openList()
+
+  const card = screen.getByRole('region', { name: 'Abonnement' })
+  expect(within(card).getByText('Les formules payantes arrivent bientôt.')).toBeVisible()
+  expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+  expect(screen.queryByText(/10 packs offerts/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/Offre Découverte/)).not.toBeInTheDocument()
+})
+
+test('the vehicles are read newest first, without their specs or listing', async () => {
+  server.answerVehicle(vehicleList(...page(3)))
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(3))
+  expect(rows().map((row) => within(row).getByText(/^Véhicule \d+$/).textContent)).toEqual([
+    'Véhicule 1',
+    'Véhicule 2',
+    'Véhicule 3',
+  ])
+  const query = vehicleReads[0]
+  expect(query?.get('select')).toBe('id,title,status,created_at,generated_photos')
+  expect(query?.get('order')).toBe('created_at.desc,id.desc')
+  expect(query?.get('limit')).toBe('21')
+  expect(query?.has('or')).toBe(false)
+  expect(query?.has('user_id')).toBe(false)
+})
+
+test('a row shows its title, its day in Paris and its status as text', async () => {
+  server.answerVehicle(
+    vehicleList(
+      listRow(1, { status: 'processing', created_at: '2026-12-15T23:30:00.5+00:00' }),
+      listRow(2, { title: null, status: 'failed' }),
+      listRow(3),
+    ),
+  )
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(3))
+  const [processing, failed, completed] = rows() as [HTMLElement, HTMLElement, HTMLElement]
+  expect(within(processing).getByText('Véhicule 1')).toBeVisible()
+  const day = within(processing).getByText('16 décembre 2026')
+  expect(day.tagName).toBe('TIME')
+  expect(day).toHaveAttribute('datetime', '2026-12-15T23:30:00.5+00:00')
+  expect(within(processing).getByText('En cours')).toBeVisible()
+  expect(within(failed).getByText('Véhicule sans titre')).toBeVisible()
+  expect(within(failed).getByText('Échoué')).toBeVisible()
+  expect(within(completed).getByText('Terminé')).toBeVisible()
+})
+
+test('only completed rows get a thumbnail, all signed at once for 60 seconds', async () => {
+  const [first, second, third] = page(3)
+  server.answerVehicle(
+    vehicleList(first!, { ...second!, status: 'processing' }, { ...third!, status: 'failed' }),
+  )
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(3))
+  const [completed, processing, failed] = rows() as [HTMLElement, HTMLElement, HTMLElement]
+  const image = await vi.waitFor(() => {
+    const found = thumbnail(completed)
+    if (!found) throw new Error('no thumbnail')
+    return found
+  })
+  expect(image).toHaveAttribute('alt', '')
+  expect(image).toHaveAttribute('loading', 'lazy')
+  expect(image).toHaveAttribute('src', expect.stringContaining('token=list-token'))
+  expect(thumbnail(processing)).not.toBeInTheDocument()
+  expect(thumbnail(failed)).not.toBeInTheDocument()
+  expect(outputBatchSigns).toEqual([{ paths: [first!.generated_photos[0]], expiresIn: 60 }])
+})
+
+test.each([['offline' as const], [failure]])(
+  'without signed URLs (%j), the rows show the placeholder, without alert or report',
+  async (answer) => {
+    server.answerVehicle(vehicleList(...page(2)))
+    server.answerOutputBatchSign(answer)
+    await openList()
+
+    await vi.waitFor(() => expect(outputBatchSigns).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rows()).toHaveLength(2)
+    expect(rows().filter(thumbnail)).toEqual([])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(reportError).not.toHaveBeenCalled()
+  },
+)
+
+test('a thumbnail that does not load leaves the placeholder', async () => {
+  server.answerVehicle(vehicleList(...page(1)))
+  await openList()
+
+  const row = await vi.waitFor(() => {
+    const [found] = rows()
+    if (!found || !thumbnail(found)) throw new Error('no thumbnail')
+    return found
+  })
+  fireEvent.error(thumbnail(row)!)
+
+  expect(thumbnail(row)).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('without a vehicle, the list invites to process the first one', async () => {
+  await openList()
+
+  expect(await within(vehicleSection()).findByText('Aucun véhicule pour l’instant.')).toBeVisible()
+  expect(
+    within(vehicleSection()).getByRole('link', { name: 'Traitez le premier' }),
+  ).toHaveAttribute('href', '/vehicules/nouveau')
+  expect(outputBatchSigns).toEqual([])
+})
+
+test('while the vehicles are read, the list says it loads, and the rest loads on its own', async () => {
+  server.answerNextVehicles('pending')
+  await openList()
+
+  expect(within(vehicleSection()).getByRole('status')).toHaveTextContent('Chargement…')
+  expect(await within(balanceCard()).findByText('1')).toBeVisible()
+  expect(await screen.findByLabelText('Nom du garage')).toBeVisible()
+})
+
+test('an unreadable list can be read again from the first page', async () => {
+  server.answerNextVehicles(failure)
+  server.answerVehicle(vehicleList(...page(2)))
+  await openList()
+
+  expect(await within(vehicleSection()).findByRole('alert')).toHaveTextContent(
+    'Impossible d’afficher vos véhicules.',
+  )
+  fireEvent.click(within(vehicleSection()).getByRole('button', { name: 'Réessayer' }))
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(2))
+  expect(vehicleReads[1]?.has('or')).toBe(false)
+  expect(within(vehicleSection()).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('exactly 20 vehicles show without "Afficher plus"', async () => {
+  server.answerVehicle(vehicleList(...page(20)))
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(20))
+  expect(showMore()).not.toBeInTheDocument()
+})
+
+test('with 21 vehicles, 20 show, and "Afficher plus" adds the next one and moves the focus to it', async () => {
+  const first = page(21)
+  server.answerNextVehicles(vehicleList(...first), vehicleList(first[20]!))
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(20))
+  expect(within(vehicleSection()).queryByText('Véhicule 21')).not.toBeInTheDocument()
+  fireEvent.click(showMore()!)
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(21))
+  expect(rows()[20]).toHaveTextContent('Véhicule 21')
+  expect(rows()[20]).toHaveFocus()
+  expect(showMore()).not.toBeInTheDocument()
+  expect(outputBatchSigns).toHaveLength(2)
+})
+
+test('while the next page is read, the button says it loads and is disabled', async () => {
+  server.answerNextVehicles(vehicleList(...page(21)), 'pending')
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(20))
+  fireEvent.click(showMore()!)
+
+  expect(
+    await within(vehicleSection()).findByRole('button', { name: 'Chargement…' }),
+  ).toBeDisabled()
+})
+
+test('the next page starts after the last row shown, without duplicate', async () => {
+  const first = page(21)
+  const last = first[19]!
+  // A vehicle created meanwhile is newer: the cursor leaves it out of the next page.
+  server.answerNextVehicles(vehicleList(...first), vehicleList(first[20]!))
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(20))
+  fireEvent.click(showMore()!)
+  await vi.waitFor(() => expect(rows()).toHaveLength(21))
+
+  expect(vehicleReads[1]?.get('or')).toBe(
+    `(created_at.lt."${last.created_at}",and(created_at.eq."${last.created_at}",id.lt.${last.id}))`,
+  )
+  const titles = rows().map((row) => row.textContent)
+  expect(new Set(titles).size).toBe(21)
+})
+
+test('an unreadable next page keeps the rows and the button', async () => {
+  server.answerNextVehicles(vehicleList(...page(21)), failure)
+  await openList()
+
+  await vi.waitFor(() => expect(rows()).toHaveLength(20))
+  fireEvent.click(showMore()!)
+
+  expect(await within(vehicleSection()).findByRole('alert')).toHaveTextContent(
+    'Impossible de charger la suite.',
+  )
+  expect(rows()).toHaveLength(20)
+  expect(showMore()).toBeEnabled()
+})
+
+test('a failed read is reported with its status and code only', async () => {
+  server.answerNextVehicles(failure)
+  server.answerCredits(failure)
+  await openList()
+  await within(vehicleSection()).findByRole('alert')
+  await within(balanceCard()).findByRole('alert')
+
+  expect(reports()).toHaveLength(2)
+  for (const report of reports()) {
+    expect(report).toContain('500')
+    expect(report).toContain('XX000')
+    expect(report).not.toContain('Véhicule 1')
+    expect(report).not.toContain('fictitious-user')
+  }
+})
+
+test('an offline read is not reported', async () => {
+  server.answerNextVehicles('offline')
+  server.answerCredits('offline')
+  await openList()
+  await within(vehicleSection()).findByRole('alert')
+  await within(balanceCard()).findByRole('alert')
+
+  expect(reportError).not.toHaveBeenCalled()
+})
+
+test('no report holds a title, an id, a path or a signed URL', async () => {
+  const [first] = page(1)
+  server.answerNextVehicles(vehicleList(first!), failure)
+  server.answerOutputBatchSign(failure)
+  await openList()
+  await vi.waitFor(() => expect(outputBatchSigns).toHaveLength(1))
+
+  for (const report of reports()) {
+    expect(report).not.toContain(first!.title)
+    expect(report).not.toContain(first!.id)
+    expect(report).not.toContain('list-token')
+  }
 })

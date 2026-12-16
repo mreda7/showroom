@@ -152,6 +152,30 @@ export const vehicle = (values: Partial<VehicleRow> = {}): Answer => ({
   ],
 })
 
+interface ListRow {
+  id: string
+  title: string | null
+  status: 'processing' | 'completed' | 'failed'
+  created_at: string
+  generated_photos: string[]
+}
+
+/** A row of the list of vehicles, as the server gives it: completed, of 16 December 2026. */
+export const listRow = (index: number, values: Partial<ListRow> = {}): ListRow => {
+  const id = `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`
+  return {
+    id,
+    title: `Véhicule ${index}`,
+    status: 'completed',
+    created_at: '2026-12-16T10:00:00.123456+00:00',
+    generated_photos: [`${USER.id}/${id}/0.jpg`, `${USER.id}/${id}/1.jpg`],
+    ...values,
+  }
+}
+
+/** The answer of the server to a read of the list of vehicles. */
+export const vehicleList = (...rows: ListRow[]): Answer => ({ status: 200, body: rows })
+
 interface PackRequest {
   owner: string | null
   body: Record<string, unknown>
@@ -163,6 +187,8 @@ export const packRequests: PackRequest[] = []
 export const vehicleReads: URLSearchParams[] = []
 /** The paths of `showroom-outputs` whose signed URL the browser asked for, in order. */
 export const outputSignRequests: { path: string; expiresIn: unknown }[] = []
+/** The paths of each batch of signed URLs of `showroom-outputs`, in order. */
+export const outputBatchSigns: { paths: string[]; expiresIn: unknown }[] = []
 /** The paths of `showroom-outputs` that the browser fetched through a signed URL, in order. */
 export const outputFetches: string[] = []
 
@@ -185,6 +211,8 @@ export function startAuthServer() {
   vehicleReads.length = 0
   outputSignRequests.length = 0
   outputFetches.length = 0
+  outputBatchSigns.length = 0
+  let outputBatchAnswer: Answer | undefined
   const outputSignAnswers: Answer[] = []
   const failedOutputFetches = new Map<string, Answer>()
   let heldOutputFetches: Promise<void> | undefined
@@ -292,6 +320,20 @@ export function startAuthServer() {
     if (path === '/rest/v1/vehicles') {
       vehicleReads.push(url.searchParams)
       return respond(vehicleAnswers.shift() ?? vehicleAnswer)
+    }
+    if (path === '/storage/v1/object/sign/showroom-outputs') {
+      const batch = JSON.parse(String(init?.body)) as { paths: string[]; expiresIn: unknown }
+      outputBatchSigns.push(batch)
+      return respond(
+        outputBatchAnswer ?? {
+          status: 200,
+          body: batch.paths.map((object) => ({
+            path: object,
+            error: null,
+            signedURL: `/object/sign/showroom-outputs/${object}?token=list-token`,
+          })),
+        },
+      )
     }
     const outputSigned = /^\/storage\/v1\/object\/sign\/showroom-outputs\/(.+)$/.exec(path)
     if (outputSigned?.[1] && (init?.method ?? 'GET') === 'GET') {
@@ -453,6 +495,10 @@ export function startAuthServer() {
     /** The answer of Storage to the next signed URLs of `showroom-outputs`, in order, then one each. */
     answerNextOutputSigns: (...next: Answer[]) => {
       outputSignAnswers.push(...next)
+    },
+    /** The answer of Storage to every batch of signed URLs of `showroom-outputs`. By default, one each. */
+    answerOutputBatchSign: (next: Answer) => {
+      outputBatchAnswer = next
     },
     /** The fetch of this object of `showroom-outputs` gets this answer. By default, its bytes. */
     failOutputFetch: (path: string, next: Answer) => {
