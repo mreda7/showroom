@@ -30,6 +30,9 @@ interface ClaimRow {
   showroom_preset: Task['preset']
   mask_plate: boolean
   garage_name: string | null
+  garage_phone: string | null
+  body_style: string | null
+  color: string | null
 }
 
 const store: Deps['store'] = {
@@ -58,6 +61,9 @@ const store: Deps['store'] = {
       preset: data.showroom_preset,
       maskPlate: data.mask_plate,
       garageName: data.garage_name,
+      garagePhone: data.garage_phone,
+      bodyStyle: data.body_style,
+      color: data.color,
     }
   },
   async download(path) {

@@ -37,6 +37,10 @@ export interface Task {
   preset: Decor
   maskPlate: boolean
   garageName: string | null
+  /** For the listing only, else null: the phone of the owner, and the pre-fill of the draft. */
+  garagePhone: string | null
+  bodyStyle: string | null
+  color: string | null
 }
 
 export interface Result {
@@ -124,7 +128,14 @@ async function attempt(
   signal: AbortSignal,
 ): Promise<{ image?: Uint8Array; adCopy?: AdCopy; usage: Usage }> {
   if (task.kind === 'listing') {
-    return listing.write({ facts: { ...task.specs, title: task.title }, signal })
+    const facts = {
+      ...task.specs,
+      title: task.title,
+      phone: task.garagePhone,
+      body_style: task.bodyStyle,
+      color: task.color,
+    }
+    return listing.write({ facts, signal })
   }
   const source = await deps.store.download(task.sourcePath ?? '')
   return image.process({
