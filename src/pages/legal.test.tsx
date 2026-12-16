@@ -240,7 +240,8 @@ test('the terms of sale say a subscription renews each month and ends with its p
   const subscriptions = textOf(/abonnements/i)
   expect(subscriptions).toMatch(/renouvel\S* chaque mois/i)
   expect(subscriptions).toMatch(/résili.*fin de la période/is)
-  expect(subscriptions).not.toMatch(/€|\d/)
+  // The number of the heading aside, no amount and no count of packs.
+  expect(subscriptions.replace(/^\d+\./, '')).not.toMatch(/€|\d/)
 })
 
 test('the terms of sale show no price: only the legal recovery indemnity is an amount', async () => {
