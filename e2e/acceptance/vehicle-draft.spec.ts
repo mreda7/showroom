@@ -31,7 +31,7 @@ async function readDetails(page: Page) {
 
 test.describe('the draft of a vehicle', () => {
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a dealer adds photos, picks a decor, fills the details and reaches "Générer"', async ({
+  test('a dealer adds photos, picks a decor, fills the details and reaches "Générer"', async ({
     dealer,
     page,
   }) => {
