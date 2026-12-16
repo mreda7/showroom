@@ -280,7 +280,9 @@ describe('pack_purchased', () => {
         `select id from public.credit_ledger where reference = 'checkout:' || $1`,
         [session],
       )
-      expect((await eventsOf(id)).map(({ name, reference }) => [name, reference]).sort()).toEqual(
+      // The session row itself records its checkout_started.
+      const payments = (await eventsOf(id)).filter(({ name }) => name !== 'checkout_started')
+      expect(payments.map(({ name, reference }) => [name, reference]).sort()).toEqual(
         [
           ['pack_purchased', `pack_purchased:${rows[0]?.id}`],
           ['pack_purchased', `pack_purchased:${second}`],
