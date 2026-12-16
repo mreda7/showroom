@@ -3,7 +3,7 @@ import { EmailLink, Section } from '@/legal/section'
 
 export const TERMS_DATE = '14 décembre 2026'
 
-/** Covers what the application does today. A new feature or a paid offer needs a new version. */
+/** Covers what the application does today; `sales.tsx` covers the paid offers. A new feature needs a new version. */
 export function Terms({ publisher }: { publisher: Publisher }) {
   return (
     <>

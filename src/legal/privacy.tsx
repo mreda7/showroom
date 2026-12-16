@@ -2,14 +2,16 @@ import { PROCESSORS } from '@/legal/processors'
 import type { Publisher } from '@/legal/publisher'
 import { EmailLink, ExternalLink, Section } from '@/legal/section'
 
-export const PRIVACY_DATE = '15 décembre 2026'
+export const PRIVACY_DATE = '16 décembre 2026'
 
 /**
  * Describes what the application does today: change it in the same pull request as a new use of
  * personal data. Longest retention of each service, checked on 2026-12-14:
  * https://supabase.com/docs/guides/platform/backups,
  * https://supabase.com/docs/guides/telemetry/logs, https://vercel.com/docs/logs/runtime and
- * https://docs.sentry.io/security-legal-pii/security/data-retention-periods/.
+ * https://docs.sentry.io/security-legal-pii/security/data-retention-periods/. Accounting records
+ * and their supporting documents, invoices included: 10 years, article L123-22 of the code of
+ * commerce (2026-12-16).
  */
 export function Privacy({ publisher }: { publisher: Publisher }) {
   return (
@@ -29,6 +31,11 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>Garage : nom du garage.</li>
           <li>
             Crédits : historique des crédits reçus et utilisés, dont le crédit d’essai gratuit.
+          </li>
+          <li>
+            Facturation, si vous achetez une offre : raison sociale, adresse, numéro de TVA et
+            adresse email du garage, saisis sur la page de paiement de Stripe. L’application ne
+            garde que les identifiants Stripe du client et de l’achat.
           </li>
           <li>
             Connexion avec Google, si vous la choisissez : adresse email, nom, photo de profil et
@@ -71,6 +78,10 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>
             Corriger les erreurs et mesurer les temps de chargement : intérêt légitime à fournir un
             service fiable.
+          </li>
+          <li>
+            Encaisser le paiement d’une offre : exécution du contrat, c’est-à-dire des conditions de
+            vente. Émettre la facturation et la conserver : obligation légale.
           </li>
           <li>Répondre à vos demandes sur vos droits : obligation légale.</li>
         </ul>
@@ -119,6 +130,11 @@ export function Privacy({ publisher }: { publisher: Publisher }) {
           <li>
             Historique des crédits : tant que le compte existe ; après sa suppression, conservé sans
             lien avec le compte jusqu’à 10 ans après chaque opération, comme pièce comptable.
+          </li>
+          <li>
+            Données de facturation et factures : 10 ans après la fin de l’exercice de l’achat, même
+            après la suppression du compte, durée de conservation des pièces comptables fixée par
+            l’article L123-22 du code de commerce.
           </li>
           <li>
             Empreinte de l’adresse email qui a reçu l’essai gratuit, sans l’adresse elle-même : 3

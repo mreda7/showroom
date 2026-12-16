@@ -21,7 +21,9 @@ import {
 } from '@/lib/vehicle-draft'
 import { explainStart, firstPackBody, startVehiclePack } from '@/lib/vehicle-pack'
 
-const NO_CREDIT = 'Vous n’avez plus de pack disponible. Les formules payantes arrivent bientôt.'
+const NO_CREDIT = 'Vous n’avez plus de pack disponible.'
+/** Without credit, "Générer" opens the offers; the draft stays in `sessionStorage`. */
+const OFFERS = '/offres'
 const ANALYSING = 'Analyse de la photo…'
 const SUGGESTED = 'Suggéré, à vérifier'
 
@@ -142,6 +144,10 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
           const parsed = parseDetails(details)
           setErrors(parsed.errors)
           if (Object.keys(parsed.errors).length > 0 || isStarting) return
+          if (noCredit) {
+            void navigate(OFFERS)
+            return
+          }
           setIsStarting(true)
           setStartError(undefined)
           void startVehiclePack(supabase, firstPackBody(draft), draft.userId).then((answer) => {
@@ -152,6 +158,10 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
               return
             }
             setIsStarting(false)
+            if (answer.result === 'no_credit') {
+              void navigate(OFFERS)
+              return
+            }
             setStartError(explainStart(answer))
           })
         }}
@@ -242,7 +252,7 @@ export function NewVehicleDetails({ draft, onChange, focusHeading, back }: NewVe
           <Button
             type="submit"
             glow={!noCredit}
-            disabled={noCredit || isStarting}
+            disabled={isStarting}
             aria-describedby={noCredit ? noticeId : undefined}
           >
             Générer le Pack Véhicule

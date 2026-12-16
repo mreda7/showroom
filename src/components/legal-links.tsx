@@ -7,6 +7,7 @@ const DOCUMENTS = [
   ['/conditions', 'Conditions d’utilisation'],
   ['/confidentialite', 'Politique de confidentialité'],
   ['/mentions-legales', 'Mentions légales'],
+  ['/conditions-de-vente', 'Conditions de vente'],
 ] as const
 
 /**
@@ -36,10 +37,11 @@ export function LegalInvitation({ reason }: { reason?: string }) {
   )
 }
 
-export function LegalLinks() {
+/** Every document, except the one at `current`. */
+export function LegalLinks({ current }: { current?: string }) {
   return (
     <ul className="mt-6 flex flex-wrap justify-center gap-x-2">
-      {DOCUMENTS.map(([address, title]) => (
+      {DOCUMENTS.filter(([address]) => address !== current).map(([address, title]) => (
         <li key={address}>
           <TextLink to={address} className="mt-0">
             {title}

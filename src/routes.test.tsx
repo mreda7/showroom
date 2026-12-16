@@ -31,6 +31,7 @@ const PUBLIC = [
   '/conditions',
   '/confidentialite',
   '/mentions-legales',
+  '/conditions-de-vente',
   '*',
 ]
 

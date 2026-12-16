@@ -25,7 +25,9 @@ interface Processor {
  *   https://openai.com/policies/data-processing-addendum/, https://openai.com/policies/row-terms-of-use/;
  * - Photoroom (2026-12-16, to confirm with the terms accepted for the account):
  *   https://www.photoroom.com/legal/privacy (company 1, transfers 5; API images are not used for
- *   training), https://docs.photoroom.com/getting-started/api-reference-openapi (no retention option).
+ *   training), https://docs.photoroom.com/getting-started/api-reference-openapi (no retention option);
+ * - Stripe (2026-12-16, to confirm with the terms accepted for the account):
+ *   https://stripe.com/fr/legal/dpa, https://stripe.com/fr/privacy.
  */
 export const PROCESSORS: Processor[] = [
   {
@@ -71,5 +73,14 @@ export const PROCESSORS: Processor[] = [
     location: 'France. Ses prestataires peuvent traiter les photos hors de l’Union européenne.',
     transfer:
       'Garanties appropriées prévues par le RGPD pour les prestataires hors de l’Union européenne.',
+  },
+  {
+    name: 'Stripe',
+    company: 'Stripe Payments Europe, Limited, Irlande',
+    role: 'Paiement des offres et émission des factures.',
+    data: 'Données de facturation : raison sociale, adresse, numéro de TVA et adresse email. Les données de la carte sont saisies chez Stripe : l’éditeur ne les reçoit jamais.',
+    location: 'Irlande. Stripe peut traiter les données aux États-Unis.',
+    transfer:
+      'Cadre de protection des données UE–États-Unis et clauses contractuelles types de la Commission européenne.',
   },
 ]
