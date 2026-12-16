@@ -10,6 +10,7 @@ declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void }
 
 const RAW = 'raw-uploads'
 const OUTPUTS = 'showroom-outputs'
+const LOGOS = 'garage-logos'
 
 // The service role reads the uploads, writes the outputs and runs the functions of the tasks.
 const admin = createClient(
@@ -70,6 +71,19 @@ const store: Deps['store'] = {
     const { data, error } = await admin.storage.from(RAW).download(path)
     if (error) throw error
     return new Uint8Array(await data.arrayBuffer())
+  },
+  async logo(owner) {
+    const { data, error } = await admin
+      .from('garage_profiles')
+      .select('logo_path')
+      .eq('user_id', owner)
+      .maybeSingle<{ logo_path: string | null }>()
+    if (error) throw error
+    if (!data?.logo_path) return null
+    // A logo that cannot be read is like a logo that cannot be decoded: the name is drawn.
+    const file = await admin.storage.from(LOGOS).download(data.logo_path)
+    if (file.error) return null
+    return new Uint8Array(await file.data.arrayBuffer())
   },
   async upload(path, image) {
     const { error } = await admin.storage
