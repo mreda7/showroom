@@ -66,6 +66,7 @@ export default defineConfig({
       'tooling/**/*.test.ts',
       'evals/**/*.test.ts',
       'tests/integration/support/**/*.test.ts',
+      'supabase/functions/**/*.test.ts',
     ],
     // Otherwise a style sheet is empty, even read as text.
     css: true,
