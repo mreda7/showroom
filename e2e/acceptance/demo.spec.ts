@@ -38,7 +38,7 @@ async function createPreview(page: Page) {
 
 test.describe('the demo with one photo', () => {
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a visitor opens the demo from the welcome screen and gets one watermarked preview', async ({
+  test('a visitor opens the demo from the welcome screen and gets one watermarked preview', async ({
     page,
   }) => {
     test.setTimeout(3 * GENERATION_TIMEOUT)
@@ -57,7 +57,7 @@ test.describe('the demo with one photo', () => {
   })
 
   // Locked: the last ticket of the story turns `test.fixme(` into `test(`, and nothing else.
-  test.fixme('a second demo from the same address is refused and invites to sign up', async ({
+  test('a second demo from the same address is refused and invites to sign up', async ({
     page,
   }) => {
     test.setTimeout(3 * GENERATION_TIMEOUT)
