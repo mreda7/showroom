@@ -65,6 +65,12 @@ afterEach(() => {
 })
 
 const retry = () => screen.getByRole('button', { name: 'Réessayer' })
+/** The failure is announced in one status, its two sentences apart. */
+const failed = async () => {
+  await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent(FAILURE)
+  })
+}
 const heading = () => screen.getByRole('heading', { level: 1, name: 'Résultat' })
 
 async function openResult(address = ADDRESS) {
@@ -196,7 +202,7 @@ test('a failed pack says that the credit is back, with "Réessayer" and a way ou
   server.answerVehicle(FAILED)
   await openResult()
 
-  expect(await screen.findByText(FAILURE)).toBeVisible()
+  await failed()
   expect(screen.getByText('Votre crédit vous a été rendu.', { exact: true })).toBeVisible()
   expect(retry()).toBeEnabled()
   expect(screen.getByRole('link', { name: OTHER })).toHaveAttribute('href', '/vehicules/nouveau')
@@ -207,7 +213,7 @@ test('"Réessayer" starts a new pack from the failed one and shows it', async ()
   server.answerNextVehicles(FAILED)
   server.answerPack({ status: 200, body: { vehicleId: NEW_ID, status: 'processing' } })
   const router = await openResult()
-  await screen.findByText(FAILURE)
+  await failed()
 
   fireEvent.click(retry())
 
@@ -230,7 +236,7 @@ test('"Réessayer" with photos that are gone says to start again', async () => {
   server.answerVehicle(FAILED)
   server.answerPack({ status: 410, body: { error: 'photos_gone' } })
   await openResult()
-  await screen.findByText(FAILURE)
+  await failed()
 
   fireEvent.click(retry())
 
@@ -245,7 +251,7 @@ test('"Réessayer" without credit says so', async () => {
   server.answerVehicle(FAILED)
   server.answerPack({ status: 402, body: { error: 'no_credit' } })
   await openResult()
-  await screen.findByText(FAILURE)
+  await failed()
 
   fireEvent.click(retry())
 
