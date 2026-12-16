@@ -11,5 +11,6 @@ Deno.serve((request) =>
     GITHUB_TOKEN: env("GITHUB_TOKEN"),
     GITHUB_REPO: env("GITHUB_REPO"),
     GITHUB_REF: env("GITHUB_REF"),
+    LINEAR_API_KEY: env("LINEAR_API_KEY"),
   } satisfies Env)
 );
