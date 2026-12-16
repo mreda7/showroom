@@ -55,8 +55,8 @@ export const PROCESSORS: Processor[] = [
   {
     name: 'OpenAI',
     company: 'OpenAI Ireland Limited, Irlande',
-    role: 'Suggestion de la marque et du modèle à partir de la première photo d’un véhicule.',
-    data: 'La première photo du véhicule, sans email ni identifiant du compte. Conservée au plus 30 jours pour la détection des abus, jamais utilisée pour l’entraînement.',
+    role: 'Suggestion de la marque et du modèle à partir de la première photo d’un véhicule, et rédaction de l’annonce.',
+    data: 'La première photo du véhicule ; pour l’annonce, la marque et le modèle, le carburant et la boîte, les notes, la carrosserie et la couleur. Jamais l’email, l’identifiant du compte, le téléphone ni le prix. Conservés au plus 30 jours pour la détection des abus, jamais utilisés pour l’entraînement.',
     location: 'États-Unis.',
     transfer: 'Clauses contractuelles types de la Commission européenne.',
   },
