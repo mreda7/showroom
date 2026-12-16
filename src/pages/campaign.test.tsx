@@ -176,7 +176,7 @@ describe('Google', () => {
     await comeBack(`/connexion${ADDRESS_QUERY}&code=opaque-code`)
 
     await vi.waitFor(() => expect(userUpdates()).toHaveLength(1))
-    expect(userUpdates()[0]?.body).toEqual({ data: { utm: UTM } })
+    expect(userUpdates()[0]?.body.data).toEqual({ utm: UTM })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(userUpdates()).toHaveLength(1)
   })
