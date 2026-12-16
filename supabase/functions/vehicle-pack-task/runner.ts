@@ -57,6 +57,8 @@ export interface Store {
   claim(taskId: string): Promise<Task | null>
   /** From raw-uploads. */
   download(path: string): Promise<Uint8Array>
+  /** The logo of the owner's garage, from garage-logos; null without one. Absent: no logo. */
+  logo?(owner: string): Promise<Uint8Array | null>
   /** To showroom-outputs, as a JPEG. */
   upload(path: string, image: Uint8Array): Promise<void>
   /** One file of showroom-outputs. */
@@ -138,11 +140,14 @@ async function attempt(
     return listing.write({ facts, signal })
   }
   const source = await deps.store.download(task.sourcePath ?? '')
+  // The masking step: the logo or the name is drawn over the plates, and the output is checked before
+  // it is returned. Nothing is stored before that check passes.
+  const logo = task.maskPlate ? ((await deps.store.logo?.(task.owner)) ?? null) : null
   return image.process({
     image: source,
     decor: task.preset,
     maskPlate: task.maskPlate,
-    garage: { name: task.garageName },
+    garage: { name: task.garageName, logo },
     signal,
   })
 }
@@ -169,6 +174,8 @@ export async function runTask(task: Task, deps: Deps, deadline: number): Promise
       output = await attempt(task, deps, providers, signal)
     } catch (caught) {
       error = codeOf(caught, signal)
+      // The timer may fire a millisecond before Date.now() reaches the deadline: no retry after it.
+      if (signal.aborted) break
     }
   }
 

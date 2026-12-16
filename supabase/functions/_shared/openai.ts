@@ -30,6 +30,19 @@ interface ResponseBody {
   usage?: { input_tokens?: number; output_tokens?: number }
 }
 
+function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  }
+  return btoa(binary)
+}
+
+/** A photo sent inline, never as a URL. */
+export function inlineImage(bytes: Uint8Array, type: string, detail: 'low' | 'high' | 'auto') {
+  return { type: 'input_image', image_url: `data:${type};base64,${toBase64(bytes)}`, detail }
+}
+
 /** Throws an `Error` whose message is a code (`openai_status_500`, `openai_no_text`, …), never a body. */
 export async function structuredOutput(request: StructuredRequest): Promise<StructuredAnswer> {
   const { apiKey, model, instructions, content, name, schema, timeoutMs } = request

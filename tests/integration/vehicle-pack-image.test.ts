@@ -32,6 +32,9 @@ const TASK: Task = {
   preset: 'modern_showroom',
   maskPlate: false,
   garageName: 'Garage du Test',
+  garagePhone: null,
+  bodyStyle: null,
+  color: null,
 }
 
 /** The environment of a hosted project: no IMAGE_PROVIDER, the Photoroom key. */
