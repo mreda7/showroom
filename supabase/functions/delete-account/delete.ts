@@ -1,5 +1,6 @@
 // Deletion of an account by its owner: first the Stripe subscriptions and open Checkout sessions, then
-// every file of the user, then the auth user, whose rows go by cascade. Each step is safe to run again, so that a failure leaves a session to confirm again with.
+// every file of the user, then the auth user, whose rows go by cascade. Each step is safe to run
+// again, so that a failure leaves a session to confirm again with.
 // The user comes from the token only, confirmed by the `X-Garage-Owner` header: a session swapped in
 // another tab never deletes the other account. The sign-in must be recent and not a recovery link. The
 // credit entries stay, without owner: the database empties their link. The Stripe customer and its

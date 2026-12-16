@@ -75,8 +75,9 @@ export interface SubscriptionPayments {
 /** What the deletion of an account needs from the provider. */
 export interface CustomerPayments {
   /**
-   * Cancels at once every non-ended subscription of the customer, then expires these Checkout sessions.
-   * The customer and its invoices stay, for the accounts. Safe to repeat. Throws when the provider fails.
+   * Cancels at once every non-ended subscription of the customer, then expires these Checkout
+   * sessions. The customer and its invoices stay, for the accounts. Safe to repeat. Throws when the
+   * provider fails.
    */
   closeCustomer(customer: string, sessions: string[]): Promise<void>
 }
